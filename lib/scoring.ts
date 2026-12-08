@@ -27,6 +27,7 @@
  * Validé sur 7 cas de référence (voir scoring.test.ts).
  */
 
+import { setTermineNextGen } from './formatMatch';
 import { STATUTS_INDECIS } from './types';
 import type { Match, MatchStatus, ScoreBreakdown } from './types';
 
@@ -53,7 +54,9 @@ export interface SetPair {
  * pas ceux entamés puis coupés net par l'abandon (ex. 2-1, ou 0-0 quand
  * l'abandon tombe dès l'entame du set).
  */
-export function setTermine(a: number, b: number): boolean {
+export function setTermine(a: number, b: number, jeuxParSet: 6 | 4 = 6): boolean {
+  // Next Gen ATP Finals : sets à 4 jeux (4-0 à 4-3), voir lib/formatMatch.ts.
+  if (jeuxParSet === 4) return setTermineNextGen(a, b);
   const haut = Math.max(a, b);
   const bas = Math.min(a, b);
   if (haut < 6) return false;
@@ -78,7 +81,9 @@ export function scoreMatch(
   // Gardé pour la stabilité de l'API : le barème ne dépend pas (encore) du format.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   bestOf: 3 | 5 = 3,
-  ptsForfait: number = POINTS_VICTOIRE
+  ptsForfait: number = POINTS_VICTOIRE,
+  /** 6 (défaut) ou 4 (Next Gen) : ne sert qu'à reconnaître un set terminé sur abandon. */
+  jeuxParSet: 6 | 4 = 6
 ): ScoreBreakdown {
   if (STATUTS_SANS_POINTS.includes(status)) {
     return { match: 0, netSets: 0, netGames: 0, total: 0 };
@@ -91,7 +96,7 @@ export function scoreMatch(
   for (const s of sets) {
     // Abandon : le set en cours au moment de l'abandon n'est pas « entièrement
     // joué » — ni gagné ni perdu, il ne compte pas (cf. règle officielle).
-    if (status === 'retired' && !setTermine(s.for, s.against)) continue;
+    if (status === 'retired' && !setTermine(s.for, s.against, jeuxParSet)) continue;
     if (s.for > s.against) {
       setsWon += 1;
       // Seuls les sets gagnés rapportent du net games
