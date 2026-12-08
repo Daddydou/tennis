@@ -6,6 +6,7 @@ import { calculerConseilsMasters, type ConseilsMasters } from '@/db/mastersConse
 import { lirePronostics, type PronosticStocke } from '@/db/mastersPronostic';
 import { getMatchRows, getParticipants, getPlayerRows, getTousLesPicks, type MatchRow, type TournamentRow } from '@/db/queries';
 import { libelleTourMasters } from '@/lib/masters';
+import { formatDuTournoi } from '@/lib/formatMatch';
 import { analyserMatchsMasters, type JoueuseAnalyseMasters, type MatchAnalyseMasters } from '@/lib/mastersAnalyse';
 import { motsJoueur } from '@/lib/mastersMots';
 import { pronosticFerme } from '@/lib/mastersPronostic';
@@ -188,6 +189,7 @@ export async function MastersPicks({
     ? analyserMatchsMasters({
         vue,
         elo: conseils.elo,
+        format: formatDuTournoi(tournoi),
         picks: tousLesPicks.map((p) => ({ participant: nomParticipant(p.participant_id ?? null), round: p.round, playerId: p.player_id })),
       })
     : [];

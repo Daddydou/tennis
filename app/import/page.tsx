@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { sessionValide } from '@/auth/garde';
 import ImportForm from './ImportForm';
 import ImportsAuto from './ImportsAuto';
+import CarteMastersThomas from './masters/CarteMastersThomas';
 import TournoisApi from './TournoisApi';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,8 @@ export default async function ImportPage() {
       {connecte && <TournoisApi />}
 
       {connecte && <ImportsAuto />}
+
+      {connecte && <CarteMastersThomas />}
 
       {connecte && (
         <p className="text-sm">

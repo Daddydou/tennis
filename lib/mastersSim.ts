@@ -19,6 +19,7 @@
 import { pVictoire } from './elo';
 import { classementPoule, demisFinales, pouleDeMoitie, type MatchPoule, type SetJeux } from './masters';
 import type { LigneMatchMasters } from './mastersVue';
+import { eNetGamesParSetGagneNextGen, pMatchNextGen, REGLES_FORMAT, type FormatMatch } from './formatMatch';
 import { eNetGamesParSetGagne, pSetDepuisMatch } from './optimizerProbabilites';
 import { POINTS_PAR_NET_SET, POINTS_VICTOIRE } from './scoring';
 
@@ -76,11 +77,11 @@ export function alea(graine: number): () => number {
 }
 
 /** Poids d'un écart de jeux 1..6 sur un set gagné, d'espérance `mu` (2,0 à 4,4) : loi exp(-λ(m-1)) normalisée. */
-function loiEcart(mu: number): number[] {
+function loiEcart(mu: number, max: number = 6): number[] {
   const moy = (lambda: number) => {
     let z = 0;
     let e = 0;
-    for (let m = 1; m <= 6; m++) {
+    for (let m = 1; m <= max; m++) {
       const w = Math.exp(-lambda * (m - 1));
       z += w;
       e += m * w;
@@ -95,7 +96,7 @@ function loiEcart(mu: number): number[] {
     else hi = mid;
   }
   const lambda = (lo + hi) / 2;
-  const w = Array.from({ length: 6 }, (_, k) => Math.exp(-lambda * k));
+  const w = Array.from({ length: max }, (_, k) => Math.exp(-lambda * k));
   const z = w.reduce((a, b) => a + b, 0);
   let cumul = 0;
   return w.map((x) => (cumul += x / z));
@@ -106,40 +107,66 @@ interface ModeleDuel {
   /** Lois cumulées de l'écart de jeux, quand le set est gagné par le joueur 1 / par le joueur 2. */
   ecartG1: number[];
   ecartG2: number[];
+  /** Sets à gagner (2 = bo3 normal, 3 = bo5 Next Gen) et jeux d'un set (6 ou 4). */
+  setsGagnants: number;
+  jeuxParSet: number;
 }
 
-function modeleDuel(elo1: number, elo2: number): ModeleDuel {
+/**
+ * `pVictoire` donne la probabilité de gagner un match NORMAL (bo3, sets de 6 jeux). Pour le format
+ * Next Gen, elle est d'abord convertie (`pMatchNextGen`), puis la probabilité de set se déduit d'un bo5,
+ * et l'écart de jeux suit la loi des sets à 4 jeux (lib/formatMatch.ts).
+ */
+function modeleDuel(elo1: number, elo2: number, format: FormatMatch = 'standard'): ModeleDuel {
   const pm = Math.min(0.999, Math.max(0.001, pVictoire(elo1, elo2)));
+  const regles = REGLES_FORMAT[format];
+  if (format === 'nextgen') {
+    const pSet = pSetDepuisMatch(pMatchNextGen(pm), regles.bestOf);
+    return {
+      pSet,
+      ecartG1: loiEcart(eNetGamesParSetGagneNextGen(pSet), regles.margeMax),
+      ecartG2: loiEcart(eNetGamesParSetGagneNextGen(1 - pSet), regles.margeMax),
+      setsGagnants: regles.setsGagnants,
+      jeuxParSet: regles.jeuxParSet,
+    };
+  }
   const pSet = pSetDepuisMatch(pm, 3);
-  return { pSet, ecartG1: loiEcart(eNetGamesParSetGagne(pSet)), ecartG2: loiEcart(eNetGamesParSetGagne(1 - pSet)) };
+  return {
+    pSet,
+    ecartG1: loiEcart(eNetGamesParSetGagne(pSet)),
+    ecartG2: loiEcart(eNetGamesParSetGagne(1 - pSet)),
+    setsGagnants: regles.setsGagnants,
+    jeuxParSet: regles.jeuxParSet,
+  };
 }
 
-/** Jeux d'un set gagné avec cet écart : 7-6 pour 1, 6-(6-m) sinon. */
-function jeuxDuSet(ecart: number): [number, number] {
+/** Jeux d'un set gagné avec cet écart : 7-6 pour 1 (4-3 à 4 jeux), 6-(6-m) sinon (4-(4-m)). */
+function jeuxDuSet(ecart: number, jeuxParSet: number = 6): [number, number] {
+  if (jeuxParSet === 4) return ecart === 1 ? [4, 3] : [4, 4 - ecart];
   return ecart === 1 ? [7, 6] : [6, 6 - ecart];
 }
 
 function tirerEcart(loi: number[], u: number): number {
   const i = loi.findIndex((c) => u <= c);
-  return (i < 0 ? 5 : i) + 1;
+  return (i < 0 ? loi.length - 1 : i) + 1;
 }
 
 function simulerMatch(m: ModeleDuel, rnd: () => number): { gagne1: boolean; sets: SetJeux[] } {
   const sets: SetJeux[] = [];
   let s1 = 0;
   let s2 = 0;
-  while (s1 < 2 && s2 < 2) {
+  while (s1 < m.setsGagnants && s2 < m.setsGagnants) {
     if (rnd() < m.pSet) {
       s1++;
-      const [g, p] = jeuxDuSet(tirerEcart(m.ecartG1, rnd()));
+      const [g, p] = jeuxDuSet(tirerEcart(m.ecartG1, rnd()), m.jeuxParSet);
       sets.push({ g1: g, g2: p });
     } else {
       s2++;
-      const [g, p] = jeuxDuSet(tirerEcart(m.ecartG2, rnd()));
+      const [g, p] = jeuxDuSet(tirerEcart(m.ecartG2, rnd()), m.jeuxParSet);
       sets.push({ g1: p, g2: g });
     }
   }
-  return { gagne1: s1 === 2, sets };
+  return { gagne1: s1 === m.setsGagnants, sets };
 }
 
 /* ------------------------------------------------------------------ */
@@ -152,6 +179,8 @@ export interface EntreeSim {
   matchs: LigneMatchMasters[];
   simulations?: number;
   graine?: number;
+  /** Format des matchs : 'standard' (défaut, bo3 en 6 jeux) ou 'nextgen' (bo5 en 4 jeux). */
+  format?: FormatMatch;
 }
 
 export interface ResultatSim {
@@ -213,7 +242,7 @@ export function simulerMasters(e: EntreeSim): ResultatSim {
     const cle = `${a}|${b}`;
     let m = cacheModele.get(cle);
     if (!m) {
-      m = modeleDuel(eloDe(a), eloDe(b));
+      m = modeleDuel(eloDe(a), eloDe(b), e.format ?? 'standard');
       cacheModele.set(cle, m);
     }
     return m;

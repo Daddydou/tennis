@@ -13,6 +13,7 @@ import {
   type MatchElo,
   type NoteElo,
 } from '@/lib/eloMaison';
+import { estTournoiNextGen } from '@/lib/formatMatch';
 import { normaliserNom } from '@/lib/matching';
 import { quotaApi } from '@/externe/tennisApiClient';
 import {
@@ -163,6 +164,8 @@ async function mettreAJourCircuit(tour: 'atp' | 'wta', budget: Budget, maintenan
     // Simples seulement (les doubles ont « / » dans le nom), forfaits écartés.
     const matchs = brut
       .filter((m) => m.player1?.id && m.player2?.id && m.match_winner && m.result_type !== 'walkover')
+      // Next Gen ATP Finals : sets à 4 jeux, aucun point ATP -> n'informe pas sur le niveau (lib/formatMatch.ts).
+      .filter((m) => !estTournoiNextGen(m.tournament?.name))
       .filter((m) => !`${m.player1!.name}${m.player2!.name}`.includes('/'))
       .sort((a, b) => String(a.date ?? '').localeCompare(String(b.date ?? '')) || (a.roundId ?? 0) - (b.roundId ?? 0));
 

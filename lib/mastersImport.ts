@@ -9,6 +9,7 @@
  * donne leurs adversaires qu'ensuite, et l'import se relance alors pour les ajouter (sans doublon). Les demies et
  * la finale n'ont pas de joueur avant la fin des poules.
  */
+import { estTournoiNextGen } from './formatMatch';
 import { ROUNDS_MASTERS, type Moitie } from './masters';
 
 export interface JoueurPoolGT {
@@ -50,10 +51,11 @@ export interface PlanMasters {
     externalId: string;
     name: string;
     tour: 'ATP' | 'WTA';
-    category: 'finals';
+    /** « finals » (ATP/WTA Finals) ou « nextgen » (Next Gen ATP Finals : 5 sets de 4 jeux, voir lib/formatMatch.ts). */
+    category: 'finals' | 'nextgen';
     surface: 'hard' | 'clay' | 'grass' | 'carpet' | null;
     drawSize: 8;
-    bestOf: 3;
+    bestOf: 3 | 5;
     year: number;
     rounds: string[];
   };
@@ -67,15 +69,22 @@ export interface PlanMasters {
 const norm = (s: string | null | undefined) =>
   (s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 
+/** Translittération allemande (ä -> ae…) rabattue sur la lettre simple : « Schwärzler » = « Schwaerzler ». */
+const sansDigramme = (s: string) => s.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+
 /** « Elena » + « RYBAKINA » -> le joueur de la base « E. Rybakina » (même nom de famille, même initiale). */
 export function trouverJoueur(prenom: string | null, nom: string | null, joueurs: JoueurBase[]): { ok: true; id: string } | { ok: false; erreur: string } {
   const famille = norm(nom);
   const initiale = norm(prenom).slice(0, 1);
-  const cands = joueurs.filter((j) => {
-    const n = norm(j.name);
-    const [ini, ...reste] = n.split(' ');
-    return reste.join(' ') === famille && (!initiale || ini === initiale);
-  });
+  const chercher = (transformer: (s: string) => string) =>
+    joueurs.filter((j) => {
+      const n = norm(j.name);
+      const [ini, ...reste] = n.split(' ');
+      return transformer(reste.join(' ')) === transformer(famille) && (!initiale || ini === initiale);
+    });
+  // Nom exact d'abord ; à défaut seulement, la même orthographe à la translittération près.
+  let cands = chercher((s) => s);
+  if (cands.length === 0) cands = chercher(sansDigramme);
   if (cands.length === 1) return { ok: true, id: cands[0].id };
   return { ok: false, erreur: cands.length === 0 ? `Joueur introuvable dans la base : ${prenom ?? ''} ${nom ?? ''}.` : `Joueur ambigu dans la base : ${prenom ?? ''} ${nom ?? ''}.` };
 }
@@ -93,7 +102,9 @@ export function construirePlanMasters(
 ): { ok: true; plan: PlanMasters } | { ok: false; erreurs: string[] } {
   const erreurs: string[] = [];
   const t = picks.tournoi;
-  if (t.type !== 'FINALS') erreurs.push(`Le tournoi Game Tracker n'est pas un Masters (type ${t.type}).`);
+  const nextGen = estTournoiNextGen(t.nom);
+  // Les Next Gen sont reconnus à leur nom, au cas où Game Tracker leur donnerait un autre type que « FINALS ».
+  if (t.type !== 'FINALS' && !nextGen) erreurs.push(`Le tournoi Game Tracker n'est pas un Masters (type ${t.type}).`);
   if (t.tour !== 'ATP' && t.tour !== 'WTA') erreurs.push(`Circuit inconnu : ${t.tour}.`);
   if (t.drawSize !== 8) erreurs.push(`Un Masters compte 8 joueurs (Game Tracker : ${t.drawSize}).`);
 
@@ -186,10 +197,10 @@ export function construirePlanMasters(
         externalId: `gt:${t.id}`,
         name: `${t.nom} ${t.annee}`,
         tour: t.tour as 'ATP' | 'WTA',
-        category: 'finals',
+        category: nextGen ? 'nextgen' : 'finals',
         surface: SURFACES.find(([re]) => re.test(t.surface ?? ''))?.[1] ?? null,
         drawSize: 8,
-        bestOf: 3,
+        bestOf: nextGen ? 5 : 3,
         year: t.annee,
         rounds: [...ROUNDS_MASTERS],
       },

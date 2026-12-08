@@ -6,6 +6,7 @@ import { getMatchRows, getParticipants, getTousLesPicks, type TournamentRow } fr
 import { classerTournoi, reelDepuisVue } from '@/lib/mastersPronostic';
 import BoutonLireGTMasters from './BoutonLireGTMasters';
 import BoutonResultatsMasters from './BoutonResultatsMasters';
+import BoutonSynchroMastersGT from './BoutonSynchroMastersGT';
 import { vueDepuisRows } from './MastersEcrans';
 
 /**
@@ -50,6 +51,7 @@ export default async function MastersDashboard({ id, tournoi }: { id: string; to
         <div className="space-y-3">
           <BoutonResultatsMasters tournamentId={id} />
           <BoutonLireGTMasters tournamentId={id} />
+          <BoutonSynchroMastersGT tournamentId={id} />
         </div>
       )}
 
