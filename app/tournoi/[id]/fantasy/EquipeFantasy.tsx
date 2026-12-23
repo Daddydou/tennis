@@ -176,8 +176,8 @@ function LignePalier({ m }: { m: MembreVue }) {
             : ''
         }`}
       >
-        <td className="py-2 pr-3 whitespace-nowrap">
-          <span className="text-zinc-500">{m.numero}.</span>{' '}
+        <td className="py-2 pr-2 whitespace-nowrap sm:pr-3">
+          <span className="text-zinc-500 max-sm:hidden">{m.numero}.</span>{' '}
           <span className="text-xs text-zinc-500">{m.libellePalier}</span>
         </td>
         <td className="py-2 pr-3">
@@ -201,14 +201,14 @@ function LignePalier({ m }: { m: MembreVue }) {
           {m.rang ?? '—'}
         </td>
         <td
-          className={`py-2 pr-3 text-right font-mono tabular-nums ${classeElo(
+          className={`py-2 pr-3 text-right font-mono tabular-nums max-sm:hidden ${classeElo(
             m.sourceElo,
           )}`}
           title="Elo effectif utilisé par la simulation (pondéré surface)"
         >
           {m.elo ?? '—'}
         </td>
-        <td className="py-2 pr-3">
+        <td className="py-2 pr-3 max-sm:hidden">
           {m.playerId && (
             <span className="flex justify-end">
               <BadgeSourceElo
@@ -283,8 +283,8 @@ export default function EquipeFantasy({
               <th className="py-2 pr-3 font-medium">Palier</th>
               <th className="py-2 pr-3 font-medium">Joueur</th>
               <th className="py-2 pr-3 text-right font-medium">Rang</th>
-              <th className="py-2 pr-3 text-right font-medium">Elo</th>
-              <th className="py-2 pr-3 text-right font-medium">Source</th>
+              <th className="py-2 pr-3 text-right font-medium max-sm:hidden">Elo</th>
+              <th className="py-2 pr-3 text-right font-medium max-sm:hidden">Source</th>
               <th
                 className="py-2 pr-3 text-right font-medium"
                 title="Espérance a priori, depuis le tirage. C'est elle qui a composé l'équipe."
@@ -306,7 +306,11 @@ export default function EquipeFantasy({
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-zinc-300">
-              <td colSpan={5} className="py-2 pr-3 text-right text-zinc-500">
+              {/* Deux colonnes de moins au téléphone (Elo, Source). */}
+              <td colSpan={3} className="py-2 pr-3 text-right text-zinc-500 sm:hidden">
+                Total
+              </td>
+              <td colSpan={5} className="py-2 pr-3 text-right text-zinc-500 max-sm:hidden">
                 Total de l&apos;équipe
               </td>
               <td className="py-2 pr-3 text-right font-mono text-base font-semibold tabular-nums">

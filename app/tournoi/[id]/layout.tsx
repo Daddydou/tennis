@@ -28,7 +28,7 @@ export default async function TournoiLayout({
     tournoi.tour,
     categorie(tournoi),
     tournoi.surface ? (SURFACE_LABEL[tournoi.surface] ?? tournoi.surface) : null,
-    tournoi.start_date ? `depuis le ${formatDate(tournoi.start_date)}` : null,
+    tournoi.start_date ? `début le ${formatDate(tournoi.start_date)}` : null,
   ]
     .filter((x) => x && x !== '—')
     .join(' · ');

@@ -3,6 +3,7 @@ import {
   ALIAS_WTA,
   CALENDRIER,
   CALENDRIER_WTA,
+  DEBUTS_EXACTS,
   type Categorie,
   type Fiche,
 } from './calendrierDonnees';
@@ -16,10 +17,10 @@ export type { Categorie } from './calendrierDonnees';
  * calendrier en utilisant le mois de l'EXTRACTION et non celui du tournoi :
  * importer un tableau en juillet classait l'Australian Open sur gazon.
  *
- * La semaine sert à reconstituer une date de début — l'extraction du
- * bookmarklet n'en contient aucune. Approximative à quelques jours près
- * (le calendrier bouge d'une année sur l'autre), ce qui suffit à ordonner
- * une saison.
+ * La date de début est reconstituée ici, car l'extraction du bookmarklet n'en
+ * contient aucune : date exacte si la saison est dans DEBUTS_EXACTS, sinon
+ * lundi de la semaine ISO habituelle (approximatif, le calendrier bouge d'une
+ * année sur l'autre).
  *
  * Les fiches elles-mêmes (CALENDRIER, CALENDRIER_WTA, ALIAS_WTA) sont dans
  * lib/calendrierDonnees.ts : c'est là qu'on ajoute un tournoi inconnu.
@@ -54,10 +55,6 @@ function normaliser(slug: string | null): string | null {
  * tournoi non reconnu — donc signalé — à un tournoi mal classé.
  */
 const EST_125 = /(^|-)125(-|$)/;
-
-function fiche(slug: string | null, tour: Tour): Fiche | null {
-  return trouver(slug, tour)?.fiche ?? null;
-}
 
 /**
  * Clé du référentiel qui correspond à un slug (même recherche que
@@ -129,8 +126,8 @@ export function metaTournoi(
   annee: number,
   drawSize: number | null,
 ): MetaTournoi {
-  const f = fiche(slug, tour);
-  if (!f) {
+  const trouve = trouver(slug, tour);
+  if (!trouve) {
     return {
       surface: 'hard',
       categorie: categorieParDefaut(tour, drawSize),
@@ -139,10 +136,11 @@ export function metaTournoi(
       reconnu: false,
     };
   }
+  const { cle, fiche: f } = trouve;
   return {
     surface: f.surface,
     categorie: pourTour(f.categorie, tour),
-    startDate: lundiSemaineIso(annee, f.semaine),
+    startDate: DEBUTS_EXACTS[annee]?.[tour][cle] ?? lundiSemaineIso(annee, f.semaine),
     nom: f.nom ?? null,
     reconnu: true,
   };

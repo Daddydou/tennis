@@ -94,6 +94,22 @@ describe('fraicheur', () => {
     expect(fraicheur(tournoi({ status: 'running', start_date: '2026-09-01' }), '2026-11-06')).toBe('perime');
     expect(fraicheur(tournoi({ status: 'completed' }), '2026-11-06')).toBe('autre');
   });
+
+  it('un tournoi resté « à venir » suit ses dates : en cours dès le lendemain, périmé après sa durée', () => {
+    expect(fraicheur(MASTERS, '2026-11-07')).toBe('autre');
+    expect(fraicheur(MASTERS, '2026-11-08')).toBe('autre'); // jour J : encore dans « Cette semaine »
+    expect(fraicheur(MASTERS, '2026-11-09')).toBe('en-cours');
+    expect(fraicheur(MASTERS, '2026-11-20')).toBe('perime');
+    expect(fraicheur({ ...MASTERS, category: 'GS' }, '2026-11-20')).toBe('en-cours');
+    expect(fraicheur({ ...MASTERS, start_date: null }, '2026-11-20')).toBe('autre');
+  });
+
+  it('la liste écrit « En cours » ou « En cours ? » selon ces dates', () => {
+    const { rerender } = render(<ListeTournois tournois={[MASTERS]} aujourdHui="2026-11-09" />);
+    expect(screen.getByText('En cours')).toBeTruthy();
+    rerender(<ListeTournois tournois={[MASTERS]} aujourdHui="2026-12-01" />);
+    expect(screen.getByText('En cours ?')).toBeTruthy();
+  });
 });
 
 describe('libellePicksAPoser', () => {

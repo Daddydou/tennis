@@ -96,27 +96,43 @@ function joursDepuis(iso: string | null, aujourdHui: string): number | null {
   return Number.isNaN(ms) ? null : Math.floor(ms / 86_400_000);
 }
 
+/** Durée d'un tableau, en jours : Grand Chelem et 1000 s'étalent, les autres tiennent dans la semaine. */
+function dureeJours(categorie: string | null): number {
+  const c = (categorie ?? '').toUpperCase();
+  return c === 'GS' ? 16 : c === 'M1000' || c === 'WTA1000' ? 14 : 8;
+}
+
 type Fraicheur = 'en-cours' | 'perime' | 'autre';
 
+/**
+ * Où en est un tournoi AUJOURD'HUI. Son statut en base ne bouge qu'à l'arrivée
+ * de résultats : un tournoi resté « à venir » alors que sa date de début est
+ * passée est donc en cours (ou périmé une fois ses dates dépassées), sans quoi
+ * il disparaissait de l'accueil le lendemain de son premier jour.
+ */
 export function fraicheur(t: TournamentRow, aujourdHui: string): Fraicheur {
-  if (t.status !== 'running') return 'autre';
+  if (t.status === 'completed') return 'autre';
   const j = joursDepuis(t.start_date, aujourdHui);
+  if (t.status === 'upcoming') {
+    if (j === null || j <= 0) return 'autre';
+    return j > dureeJours(t.category) ? 'perime' : 'en-cours';
+  }
   return j !== null && j > JOURS_AVANT_PERIME ? 'perime' : 'en-cours';
 }
 
-/** Statut lisible ; un « En cours » périmé est signalé en ambre (avertissement). */
+/** Statut lisible ; un tournoi périmé (dates passées, pas de finale) est signalé en ambre. */
 function Statut({ t, f }: { t: TournamentRow; f: Fraicheur }) {
   if (f === 'perime') {
     return (
       <span
         className="font-medium text-amber-700"
-        title={`Marqué « En cours » depuis plus de ${JOURS_AVANT_PERIME} jours : un import a sans doute été manqué.`}
+        title="Ses dates sont passées mais sa finale n'est pas enregistrée : un import a sans doute été manqué."
       >
         En cours ?
       </span>
     );
   }
-  return <>{STATUT_LABEL[t.status] ?? t.status}</>;
+  return <>{f === 'en-cours' ? STATUT_LABEL.running : (STATUT_LABEL[t.status] ?? t.status)}</>;
 }
 
 /** Surface : un point coloré et son nom, dans une pastille neutre. */
@@ -235,8 +251,8 @@ export function CarteTournoi({
         <span className="absolute inset-0 bg-linear-to-t from-surface via-surface/30 to-transparent" aria-hidden="true" />
         <span className={`absolute inset-x-0 top-0 h-0.5 ${circuitDe(t.tour).barre}`} aria-hidden="true" />
         <div className="absolute inset-x-4 bottom-2 flex items-end justify-between gap-2">
-          <Link href={`/tournoi/${t.id}`} className="titre-espace min-w-0 truncate text-base text-zinc-950 hover:text-accent">
-            {t.name}
+          <Link href={`/tournoi/${t.id}`} className="titre-espace flex min-h-11 min-w-0 items-end text-base text-zinc-950 hover:text-accent">
+            <span className="truncate">{t.name}</span>
           </Link>
           <PuceCircuit tour={t.tour} />
         </div>
@@ -310,7 +326,7 @@ export function ListeTournois({ tournois, aujourdHui }: { tournois: TournamentRo
             >
               <Link
                 href={`/tournoi/${t.id}`}
-                className="order-1 min-w-0 basis-[calc(100%-3.5rem)] font-semibold hover:underline sm:order-2 sm:basis-auto sm:font-medium"
+                className="order-1 flex min-h-11 min-w-0 basis-[calc(100%-3.5rem)] items-center font-semibold hover:underline sm:order-2 sm:min-h-0 sm:basis-auto sm:font-medium"
               >
                 {t.name}
               </Link>

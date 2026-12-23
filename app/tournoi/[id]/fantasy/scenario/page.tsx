@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import ScenarioFantasy, { type DuelReglable } from './ScenarioFantasy';
 import { pilleSelecteur } from '@/app/ui';
 import { loadEngineData, surfacePourElo, tourCourantMatches } from '@/db/queries';
-import { equipeEvalueeFigee, fantasyEnCache } from '@/db/fantasy';
+import { equipeEvalueeFigee, getFantasy } from '@/db/fantasy';
 import { chargerBlendProduction } from '@/db/cotesBlend';
 import { POIDS_SURFACE } from '@/db/elo';
 import { eloEffectif, pVictoire } from '@/lib/elo';
@@ -48,7 +48,11 @@ export default async function ScenarioFantasyPage({
         ? courant
         : (constitues[constitues.length - 1] ?? null);
 
-  const fantasy = await fantasyEnCache(engine);
+  // Calculée ici même si l'onglet Fantasy n'a pas encore été ouvert.
+  const fantasy = await getFantasy(engine).catch((e: Error) => {
+    console.error(`Fantasy (${id}) :`, e.message);
+    return null;
+  });
   const equipe = fantasy ? await equipeEvalueeFigee(engine, fantasy) : null;
   const idsEquipe = new Set(
     (equipe?.membres ?? []).map((m) => m.playerId).filter((p): p is string => p !== null),

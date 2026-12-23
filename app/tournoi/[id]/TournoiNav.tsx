@@ -24,7 +24,7 @@ export default function TournoiNav({ id, masters = false, davis = false }: { id:
   const indexActif = onglets.findIndex((o) => o.key === active);
   const vues = onglets[indexActif]?.vues ?? [];
   return (
-    <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
+    <div className="-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
       <nav aria-label="Onglets du tournoi" className="min-w-[21rem] sm:min-w-[30rem]">
         <ul className="relative grid" style={colonnes}>
           <li aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[2.6rem] h-px bg-white/30" />

@@ -112,7 +112,7 @@ export default async function FaceAFacePage({
         <h1 className="text-lg font-semibold">Face-à-face</h1>
         <p className="mt-1 text-sm text-zinc-500">
           Rencontres entre deux joueurs dans les tournois importés ici, et
-          comparaison de leurs Elo Tennis Abstract.
+          comparaison de leurs Elo.
         </p>
       </div>
 
@@ -193,7 +193,7 @@ export default async function FaceAFacePage({
               Elo effectif (60 % surface, 40 % général), le même que celui de la
               simulation.
               {(donnees.elos.a.source !== 'ta' || donnees.elos.b.source !== 'ta') &&
-                ' Un Elo en couleur n’est pas celui de Tennis Abstract (repli ou défaut) : la comparaison est moins fiable.'}
+                ' Un Elo en couleur est une valeur de repli ou par défaut : la comparaison est moins fiable.'}
             </p>
           </div>
 

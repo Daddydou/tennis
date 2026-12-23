@@ -127,18 +127,23 @@ export async function computeAndStoreFantasy(
     joueurs[playerId] = { playerId, eTotal, detail: lignes };
   }
 
-  const sb = supabaseAdmin();
-  await sb.from('tn_fantasy').delete().eq('tournament_id', tournament.id);
-
   const rows = Object.values(joueurs).map((j) => ({
     tournament_id: tournament.id,
     player_id: j.playerId,
     e_total: j.eTotal,
     detail: j.detail,
   }));
-  if (rows.length) {
-    const { error } = await sb.from('tn_fantasy').insert(rows);
-    if (error) throw new Error(`Fantasy : ${error.message}`);
+  // Une écriture ratée ne doit pas faire tomber l'écran : le calcul, lui, est bon.
+  try {
+    const sb = supabaseAdmin();
+    const { error: eSuppression } = await sb.from('tn_fantasy').delete().eq('tournament_id', tournament.id);
+    if (eSuppression) throw new Error(eSuppression.message);
+    if (rows.length) {
+      const { error } = await sb.from('tn_fantasy').upsert(rows, { onConflict: 'tournament_id,player_id' });
+      if (error) throw new Error(error.message);
+    }
+  } catch (e) {
+    console.error(`Fantasy non mis en cache (${tournament.id}) :`, (e as Error).message);
   }
 
   return { tirage, famille, bareme, joueurs };
@@ -189,14 +194,7 @@ function calculAJour(ligne: LigneCache, bareme: number[]): boolean {
  * Lit UNIQUEMENT le cache `tn_fantasy` — ne calcule JAMAIS. `null` si le
  * cache est absent ou périmé (cf. `calculAJour`).
  *
- * Séparée de `getFantasy` pour les appelants qui doivent rester rapides même
- * cache froid (cf. `app/tournoi/[id]/fantasy/page.tsx`) : `computeAndStoreFantasy`
- * délègue à `getProjections`, qui relance une simulation Monte Carlo (20 000
- * tirages) si `tn_projections` n'a pas non plus le tour de départ en cache —
- * mesuré à plusieurs dizaines de secondes sur un tableau de 128, largement
- * au-dessus du timeout d'une fonction Vercel (même défaut que
- * `getProjections`/`computeAndStoreProjections`, cf. mémoire
- * perf-resultats-chargerreference et db/reference.ts).
+ * Pour les appelants qui ne doivent rien écrire (point de contrôle /api/verif).
  */
 export async function fantasyEnCache(engine: EngineInput): Promise<Fantasy | null> {
   const { famille, bareme } = contexteFantasy(engine.tournament);
@@ -231,12 +229,7 @@ export async function fantasyEnCache(engine: EngineInput): Promise<Fantasy | nul
 /**
  * Espérances Fantasy d'un tournoi, telles qu'elles étaient au tirage.
  * Lit le cache `tn_fantasy` ; s'il est vide (import récent, rafraîchissement
- * des Elo, premier affichage), recalcule et le repeuple — PEUT DONC BLOQUER
- * plusieurs dizaines de secondes sur cache froid (cf. `fantasyEnCache`).
- * Réservé aux appelants qui veulent (et peuvent se permettre d')attendre un
- * résultat complet : l'import (app/import/actions.ts) et le backfill
- * (app/api/fantasy/backfill/route.ts), tous deux hors du rendu d'une page.
- * L'écran Fantasy, lui, utilise `fantasyEnCache` pour ne jamais bloquer.
+ * des Elo, premier affichage), recalcule et le repeuple (moins d'une seconde).
  */
 export async function getFantasy(engine: EngineInput): Promise<Fantasy> {
   const depuisCache = await fantasyEnCache(engine);

@@ -12,6 +12,9 @@ import {
 } from './optimizer';
 import type { Match, Player } from './types';
 
+/** Place vide du tableau (bye). */
+const VIDE = -1;
+
 /** Generateur pseudo-aleatoire deterministe (pour des runs reproductibles). */
 export function creerRandom(seed = 42): () => number {
   let s = seed >>> 0;
@@ -42,62 +45,105 @@ export function simulerMatch(
   pMatchOverride?: number
 ): { gagnantEstA: boolean; ptsA: number; ptsB: number } {
   const pm = pMatchOverride ?? pVictoire(eloA, eloB, echelle);
+  jouerDuel(preparerDuel(pm, bestOf), rnd, SCORE);
+  return { gagnantEstA: SCORE.gagnantEstA, ptsA: SCORE.ptsA, ptsB: SCORE.ptsB };
+}
+
+/**
+ * Tout ce qu'un duel a de CONSTANT d'une simulation a l'autre : P(set) et la
+ * distribution des jeux d'un set gagne, pour chaque camp. Les calculer
+ * (inversion de P(match), exponentielles) coute cent fois plus que de tirer un
+ * score : `simulerTournoi` le fait donc UNE fois par duel, pas a chaque tirage.
+ */
+interface Duel {
+  ps: number;
+  seuil: number;
+  poidsA: number[];
+  totalA: number;
+  poidsB: number[];
+  totalB: number;
+}
+
+function preparerDuel(pm: number, bestOf: 3 | 5): Duel {
   // Issue IMPOSÉE (probabilité exactement 0 ou 1, seul le simulateur « et
   // si » du Fantasy en produit) : `pSetDepuisMatch` borne P(set) à
   // [0.01, 0.99], si bien qu'un joueur « forcé perdant » gagnerait encore
   // un match sur quelques milliers. Le modèle (Elo, cotes) ne rend jamais
   // exactement 0 ou 1 : ce chemin ne change rien aux simulations de production.
   const ps = pm >= 1 ? 1 : pm <= 0 ? 0 : pSetDepuisMatch(pm, bestOf);
-  const seuil = Math.floor(bestOf / 2) + 1;
+  const poidsA = poidsNetGames(ps);
+  const poidsB = poidsNetGames(1 - ps);
+  const somme = (p: number[]) => p.reduce((a, b) => a + b, 0);
+  return {
+    ps,
+    seuil: Math.floor(bestOf / 2) + 1,
+    poidsA,
+    totalA: somme(poidsA),
+    poidsB,
+    totalB: somme(poidsB),
+  };
+}
 
+interface ScoreDuel {
+  gagnantEstA: boolean;
+  ptsA: number;
+  ptsB: number;
+}
+/** Resultat reutilise d'un tirage a l'autre : pas d'objet cree par match simule. */
+const SCORE: ScoreDuel = { gagnantEstA: false, ptsA: 0, ptsB: 0 };
+
+function jouerDuel(d: Duel, rnd: () => number, sortie: ScoreDuel): void {
   let setsA = 0;
   let setsB = 0;
   let gamesA = 0; // net games sur sets gagnes par A
   let gamesB = 0;
 
-  while (setsA < seuil && setsB < seuil) {
-    if (rnd() < ps) {
+  while (setsA < d.seuil && setsB < d.seuil) {
+    if (rnd() < d.ps) {
       setsA += 1;
-      gamesA += tirerNetGames(ps, rnd);
+      gamesA += tirerParmi(d.poidsA, d.totalA, rnd);
     } else {
       setsB += 1;
-      gamesB += tirerNetGames(1 - ps, rnd);
+      gamesB += tirerParmi(d.poidsB, d.totalB, rnd);
     }
   }
 
   const gagnantEstA = setsA > setsB;
-
-  const ptsA =
+  sortie.gagnantEstA = gagnantEstA;
+  sortie.ptsA =
     (gagnantEstA ? POINTS_VICTOIRE : 0) +
     Math.max(0, setsA - setsB) * POINTS_PAR_NET_SET +
     Math.max(0, gamesA);
-
-  const ptsB =
+  sortie.ptsB =
     (!gagnantEstA ? POINTS_VICTOIRE : 0) +
     Math.max(0, setsB - setsA) * POINTS_PAR_NET_SET +
     Math.max(0, gamesB);
-
-  return { gagnantEstA, ptsA, ptsB };
 }
 
 /**
- * Tire le differentiel de jeux d'un set gagne.
+ * Poids des differentiels de jeux 1 a 6 d'un set gagne.
  * Distribution empirique ATP : 6-4 et 6-3 sont les plus frequents,
  * 6-0 et 7-6 plus rares. On decale selon la domination attendue.
  */
-export function tirerNetGames(pSet: number, rnd: () => number): number {
+function poidsNetGames(pSet: number): number[] {
   const moyenne = eNetGamesParSetGagne(pSet);
   // Distribution discrete sur {1,2,3,4,5,6} centree sur la moyenne
-  const poids = [1, 2, 3, 4, 5, 6].map((d) =>
-    Math.exp(-Math.pow(d - moyenne, 2) / 2.5)
-  );
-  const total = poids.reduce((a, b) => a + b, 0);
+  return [1, 2, 3, 4, 5, 6].map((d) => Math.exp(-Math.pow(d - moyenne, 2) / 2.5));
+}
+
+function tirerParmi(poids: number[], total: number, rnd: () => number): number {
   let r = rnd() * total;
   for (let i = 0; i < poids.length; i++) {
     r -= poids[i];
     if (r <= 0) return i + 1;
   }
   return 2;
+}
+
+/** Tire le differentiel de jeux d'un set gagne. */
+export function tirerNetGames(pSet: number, rnd: () => number): number {
+  const poids = poidsNetGames(pSet);
+  return tirerParmi(poids, poids.reduce((a, b) => a + b, 0), rnd);
 }
 
 export interface ResultatMonteCarlo {
@@ -170,71 +216,77 @@ export function simulerTournoi(
     grille.push(p2.isBye || !p2.id ? null : p2.id);
   }
 
-  const cumulPoints: Record<string, Record<string, number>> = {};
-  const cumulPresence: Record<string, Record<string, number>> = {};
-  const cumulTitres: Record<string, number> = {};
+  // Boucle chaude (des millions de matchs) : joueurs et tours y sont des
+  // INDICES dans des tableaux plats, et chaque duel n'est prepare qu'une fois.
+  // Les tirages se font dans le meme ordre qu'une version naive : a graine
+  // egale, le resultat est identique au bit pres (cf. montecarloTournoi.test).
+  const ids: string[] = [];
+  const indiceDe = new Map<string, number>();
+  const depart = grille.map((id) => {
+    if (id === null) return VIDE;
+    let i = indiceDe.get(id);
+    if (i === undefined) {
+      i = ids.length;
+      ids.push(id);
+      indiceDe.set(id, i);
+    }
+    return i;
+  });
+  const nbJ = ids.length;
+  const nbR = rounds.length;
+  const elos = ids.map(eloDe);
+  const cumulPoints = new Float64Array(nbJ * nbR);
+  const cumulPresence = new Float64Array(nbJ * nbR);
+  const cumulTitres = new Float64Array(nbJ);
 
-  const ajouter = (
-    cible: Record<string, Record<string, number>>,
-    id: string,
-    round: string,
-    v: number
-  ) => {
-    (cible[id] ??= {})[round] = (cible[id][round] ?? 0) + v;
+  // Prepare a la demande : la plupart des affiches possibles n'arrivent jamais.
+  const duels: (Duel | undefined)[] = new Array(nbJ * nbJ);
+  const duelDe = (a: number, b: number): Duel => {
+    const cle = a * nbJ + b;
+    const connu = duels[cle];
+    if (connu) return connu;
+    // `probabiliteMatch` recoit la probabilite Elo seule et peut la laisser
+    // telle quelle (repli par defaut) ou la melanger a une cote pour CE duel.
+    const pEloSeul = pVictoire(elos[a], elos[b], echelle);
+    return (duels[cle] = preparerDuel(probabiliteMatch(ids[a], ids[b], pEloSeul), bestOf));
   };
 
+  const actuels = new Int32Array(depart.length + 1);
   for (let sim = 0; sim < n; sim++) {
-    let actuels = [...grille];
+    actuels.set(depart);
+    let taille = depart.length;
 
-    for (let r = 0; r < rounds.length; r++) {
-      const round = rounds[r];
-      const suivants: (string | null)[] = [];
-
-      for (let i = 0; i < actuels.length; i += 2) {
+    for (let r = 0; r < nbR; r++) {
+      let suivants = 0;
+      for (let i = 0; i < taille; i += 2) {
         const a = actuels[i];
-        const b = actuels[i + 1];
+        const b = i + 1 < taille ? actuels[i + 1] : VIDE;
 
         // Bye : le joueur passe sans marquer de points
-        if (a && !b) {
-          ajouter(cumulPresence, a, round, 1);
-          suivants.push(a);
-          continue;
-        }
-        if (b && !a) {
-          ajouter(cumulPresence, b, round, 1);
-          suivants.push(b);
-          continue;
-        }
-        if (!a && !b) {
-          suivants.push(null);
+        if (a === VIDE || b === VIDE) {
+          const passe = a === VIDE ? b : a;
+          if (passe !== VIDE) cumulPresence[passe * nbR + r] += 1;
+          actuels[suivants++] = passe;
           continue;
         }
 
         // Match reel
-        ajouter(cumulPresence, a!, round, 1);
-        ajouter(cumulPresence, b!, round, 1);
+        cumulPresence[a * nbR + r] += 1;
+        cumulPresence[b * nbR + r] += 1;
+        jouerDuel(duelDe(a, b), rnd, SCORE);
+        cumulPoints[a * nbR + r] += SCORE.ptsA;
+        cumulPoints[b * nbR + r] += SCORE.ptsB;
 
-        // pEloSeul calcule ici (jamais dans simulerMatch) : c'est l'entree
-        // attendue par `probabiliteMatch`, qui peut la laisser telle quelle
-        // (repli par defaut) ou la melanger a une cote pour CE duel precis.
-        const eloA = eloDe(a!);
-        const eloB = eloDe(b!);
-        const pEloSeul = pVictoire(eloA, eloB, echelle);
-        const pm = probabiliteMatch(a!, b!, pEloSeul);
-        const res = simulerMatch(eloA, eloB, bestOf, rnd, echelle, pm);
-        ajouter(cumulPoints, a!, round, res.ptsA);
-        ajouter(cumulPoints, b!, round, res.ptsB);
-
-        suivants.push(res.gagnantEstA ? a! : b!);
+        // Ecrit en place : `suivants` ne depasse jamais l'indice deja lu.
+        actuels[suivants++] = SCORE.gagnantEstA ? a : b;
       }
 
-      actuels = suivants;
-      if (actuels.length <= 1) break;
+      taille = suivants;
+      if (taille <= 1) break;
     }
 
     // Dernier survivant = vainqueur du tournoi sur cette simulation.
-    const champion = actuels.length === 1 ? actuels[0] : null;
-    if (champion) cumulTitres[champion] = (cumulTitres[champion] ?? 0) + 1;
+    if (taille === 1 && actuels[0] !== VIDE) cumulTitres[actuels[0]] += 1;
   }
 
   // Moyennes
@@ -242,18 +294,17 @@ export function simulerTournoi(
   const presence: Record<string, Record<string, number>> = {};
   const titres: Record<string, number> = {};
 
-  for (const id of Object.keys(cumulPresence)) {
-    titres[id] = (cumulTitres[id] ?? 0) / n;
+  ids.forEach((id, j) => {
+    titres[id] = cumulTitres[j] / n;
     presence[id] = {};
     esperances[id] = {};
-    for (const round of rounds) {
-      const nbPresent = cumulPresence[id][round] ?? 0;
-      presence[id][round] = nbPresent / n;
+    rounds.forEach((round, r) => {
+      presence[id][round] = cumulPresence[j * nbR + r] / n;
       // Esperance inconditionnelle : moyenne sur TOUTES les simulations,
       // y compris celles ou le joueur n'etait pas la (0 point).
-      esperances[id][round] = (cumulPoints[id]?.[round] ?? 0) / n;
-    }
-  }
+      esperances[id][round] = cumulPoints[j * nbR + r] / n;
+    });
+  });
 
   return { esperances, presence, titres, simulations: n };
 }

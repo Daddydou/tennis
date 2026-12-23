@@ -53,9 +53,9 @@ export async function TotalReference({
       {ref.roundsManquants.length > 0 && (
         <span
           className="ml-2 text-xs text-amber-700"
-          title="Simulation Monte Carlo pas encore en cache pour ces tours — calcul lancé en arrière-plan, revenir dans un instant."
+          title="Les espérances de ces tours n'ont pas pu être calculées : recharge la page pour réessayer."
         >
-          (partiel — {ref.roundsManquants.join(', ')} en cours de calcul)
+          (partiel : {ref.roundsManquants.join(', ')} non calculé)
         </span>
       )}
     </div>
@@ -80,17 +80,20 @@ export async function DetailReference({
   return (
     <details className="rounded-2xl bg-surface px-3 py-2 text-xs shadow-card">
       <summary className="flex min-h-11 cursor-pointer items-center text-zinc-600">
-        Score de référence :{' '}
-        <span className="font-medium text-zinc-900">
-          {ref.total} pts
-        </span>{' '}
-        — les recommandations de l&apos;app, tour par tour
-        <span className="ml-1 text-zinc-500">— détail</span>
-        {ref.roundsManquants.length > 0 && (
-          <span className="ml-1 text-amber-700">
-            ({ref.roundsManquants.join(', ')} en cours de calcul, absent du total)
-          </span>
-        )}
+        {/* Un seul bloc de texte : sinon chaque morceau devient une colonne au téléphone. */}
+        <span>
+          Score de référence :{' '}
+          <span className="font-medium text-zinc-900">
+            {ref.total} pts
+          </span>{' '}
+          — les recommandations de l&apos;app, tour par tour
+          <span className="ml-1 text-zinc-500">— détail</span>
+          {ref.roundsManquants.length > 0 && (
+            <span className="ml-1 text-amber-700">
+              ({ref.roundsManquants.join(', ')} non calculé, absent du total)
+            </span>
+          )}
+        </span>
       </summary>
 
       <p className="mt-2 text-zinc-500">
@@ -170,7 +173,7 @@ export async function DetailReference({
   );
 }
 
-/** Réservé pendant le calcul : les projections manquantes coûtent plusieurs secondes. */
+/** Affiché pendant le calcul des projections manquantes. */
 export function ReferenceEnCours() {
   return (
     <div className="text-sm text-zinc-500">

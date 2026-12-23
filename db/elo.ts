@@ -359,31 +359,111 @@ export function compterSources(elos: Record<string, ElosResolus>): {
 export const cleDeNom = normaliserNom;
 
 /* -------------------------------------------------------------------------- */
-/*  Index Elo maison : chargement rapide + petit cache mémoire                 */
+/*  Index Elo maison : chargement rapide + caches                              */
 /* -------------------------------------------------------------------------- */
 
 /**
- * L'index maison (~5 000 joueurs par circuit) était relu à CHAQUE affichage
- * d'un écran de tournoi, page de 1 000 lignes après page de 1 000 lignes :
- * la plus longue des lectures mesurées (≈ 0,5-0,8 s). Les notes ne changent
- * qu'une fois par jour (passage du cron), donc :
- *   - les pages sont lues EN PARALLÈLE (nombre de lignes demandé d'abord) ;
- *   - l'index construit est gardé 10 min dans la mémoire de l'instance.
- * Une mise à jour des notes est donc visible au plus 10 min plus tard.
+ * L'index maison (~6 000 joueurs par circuit) est la plus lourde lecture de
+ * l'app (un comptage, puis des pages de 1 000 lignes). Les notes ne changent
+ * qu'une fois par jour (passage du cron), donc deux étages de cache :
+ *   - les LIGNES sont gardées dans le cache de données de Next, partagé par
+ *     toutes les instances du serveur : une instance qui démarre (premier
+ *     écran du matin) ne relit plus toute la table ;
+ *   - l'INDEX construit reste 10 min dans la mémoire de l'instance.
+ * `viderCacheIndexElo` efface les deux après une mise à jour des notes ; une
+ * autre instance peut garder les siennes 10 min de plus. Une écriture faite
+ * hors de l'app (script, éditeur SQL) est vue au plus une heure plus tard.
  */
 const DUREE_CACHE_INDEX_MS = 10 * 60 * 1000;
-const CACHE_INDEX_MAISON = new Map<'atp' | 'wta', { expire: number; index: IndexElo }>();
+const DUREE_CACHE_LIGNES_S = 3600;
+const ETIQUETTE_CACHE_ELO = 'elo-maison';
+/** Sur `globalThis` : Next charge ce module une fois pour les écrans, une autre pour les routes. */
+const memoire = globalThis as typeof globalThis & {
+  __indexEloMaison?: Map<'atp' | 'wta', { expire: number; index: IndexElo }>;
+};
+const CACHE_INDEX_MAISON = (memoire.__indexEloMaison ??= new Map());
 
-/** Vide le cache (tests, ou après une réécriture complète des notes). */
-export function viderCacheIndexElo(): void {
+/** Le cache de données n'existe que dans le serveur Next (ni scripts Node, ni tests). */
+const dansNext = () => Boolean(process.env.NEXT_RUNTIME) && process.env.NODE_ENV !== 'test';
+
+/** Vide les deux caches : à appeler après toute mise à jour des notes (action ou route, jamais un affichage). */
+export async function viderCacheIndexElo(): Promise<void> {
   CACHE_INDEX_MAISON.clear();
+  if (!dansNext()) return;
+  try {
+    const { revalidateTag } = await import('next/cache');
+    revalidateTag(ETIQUETTE_CACHE_ELO, { expire: 0 });
+  } catch (e) {
+    console.error('Cache des Elo non vidé :', (e as Error).message);
+  }
 }
 
-const COLONNES_MAISON =
-  'ta_name, ta_name_normalized, ta_slug, country, tour, elo_overall, elo_hard, elo_clay, elo_grass, atp_rank, updated_at, n, dernier_jour';
+const COLONNES_MAISON = [
+  'ta_name', 'ta_name_normalized', 'ta_slug', 'country', 'tour', 'elo_overall', 'elo_hard', 'elo_clay', 'elo_grass',
+  'atp_rank', 'updated_at', 'n', 'dernier_jour',
+] as const;
+
+interface LignesMaison {
+  lignes: TaEloRow[];
+  alias: LigneAlias[];
+}
 
 /** null si la table est absente ou vide (repli Tennis Abstract). */
 async function chargerIndexMaison(sb: ReturnType<typeof supabaseAnon>, t: 'atp' | 'wta'): Promise<IndexElo | null> {
+  const lues = (await lignesMaisonEnCache(sb, t)) ?? (await lireLignesMaison(sb, t, false));
+  if (!lues) return null;
+  return {
+    ...construireIndex(lues.lignes, []),
+    base: 'maison',
+    eloDefaut: ELO_DEFAUT_MAISON[t],
+    parIdJoueur: indexerAlias(lues.lignes, lues.alias),
+  };
+}
+
+/**
+ * Les lignes par le cache de données de Next, ou null s'il ne peut pas servir
+ * (hors de Next, table vide, lecture incomplète) : l'appelant lit alors la base.
+ * Rangées en tableaux de valeurs, sans le nom des colonnes : une entrée du
+ * cache est limitée à 2 Mo.
+ */
+async function lignesMaisonEnCache(sb: ReturnType<typeof supabaseAnon>, t: 'atp' | 'wta'): Promise<LignesMaison | null> {
+  if (!dansNext()) return null;
+  try {
+    const { unstable_cache } = await import('next/cache');
+    const lire = unstable_cache(
+      async (circuit: 'atp' | 'wta') => {
+        const lues = await lireLignesMaison(sb, circuit, true);
+        // Lever plutôt que garder « rien » une heure en cache.
+        if (!lues) throw new Error('table absente ou vide');
+        return {
+          valeurs: lues.lignes.map((l) => COLONNES_MAISON.map((c) => l[c] ?? null)),
+          alias: lues.alias,
+        };
+      },
+      ['elo-maison-lignes-v1'],
+      { tags: [ETIQUETTE_CACHE_ELO], revalidate: DUREE_CACHE_LIGNES_S },
+    );
+    const { valeurs, alias } = await lire(t);
+    const lignes = valeurs.map(
+      (v) => Object.fromEntries(COLONNES_MAISON.map((c, i) => [c, v[i]])) as unknown as TaEloRow,
+    );
+    return { lignes, alias };
+  } catch (e) {
+    console.error(`Elo maison (${t}) sans cache :`, (e as Error).message);
+    return null;
+  }
+}
+
+/**
+ * Lit les notes, les rangs et les alias d'un circuit. `strict` : une lecture
+ * annexe ratée (rangs, alias) lève au lieu d'être ignorée, pour ne jamais
+ * mettre en cache un index incomplet.
+ */
+async function lireLignesMaison(
+  sb: ReturnType<typeof supabaseAnon>,
+  t: 'atp' | 'wta',
+  strict: boolean,
+): Promise<LignesMaison | null> {
   // PostgREST plafonne une réponse à 1000 lignes → pages, lues de front.
   const PAGE = 1000;
   const compte = await sb.from('tn_elo_maison').select('ta_slug', { count: 'exact', head: true }).eq('tour', t);
@@ -394,40 +474,39 @@ async function chargerIndexMaison(sb: ReturnType<typeof supabaseAnon>, t: 'atp' 
   const total = compte.count ?? 0;
   if (total === 0) return null;
   const nbPages = Math.ceil(total / PAGE);
-  const pages = await Promise.all(
-    Array.from({ length: nbPages }, (_, i) =>
-      sb
-        .from('tn_elo_maison')
-        .select(COLONNES_MAISON)
-        .eq('tour', t)
-        .order('ta_slug')
-        .range(i * PAGE, i * PAGE + PAGE - 1),
+  const [pages, alias] = await Promise.all([
+    Promise.all(
+      Array.from({ length: nbPages }, (_, i) =>
+        sb
+          .from('tn_elo_maison')
+          .select(COLONNES_MAISON.join(', '))
+          .eq('tour', t)
+          .order('ta_slug')
+          .range(i * PAGE, i * PAGE + PAGE - 1),
+      ),
     ),
-  );
+    chargerAlias(sb, t, strict),
+  ]);
   const lignes: TaEloRow[] = [];
   for (const page of pages) {
     if (page.error) throw new Error(`tn_elo_maison : ${page.error.message}`);
     lignes.push(...((page.data ?? []) as unknown as TaEloRow[]));
   }
   if (lignes.length === 0) return null;
-  await completerRangsDepuisTa(sb, t, lignes);
-  const alias = await chargerAlias(sb, t);
-  return {
-    ...construireIndex(lignes, []),
-    base: 'maison',
-    eloDefaut: ELO_DEFAUT_MAISON[t],
-    parIdJoueur: indexerAlias(lignes, alias),
-  };
+  await completerRangsDepuisTa(sb, t, lignes, strict);
+  return { lignes, alias };
 }
 
 /**
  * Alias d'identité d'un circuit (tn_elo_maison_alias, migration 0030). Table absente (migration
  * pas encore jouée) ou illisible : aucun alias, le rapprochement par le nom fait tout, comme avant.
  */
-async function chargerAlias(sb: ReturnType<typeof supabaseAnon>, t: 'atp' | 'wta'): Promise<LigneAlias[]> {
+async function chargerAlias(sb: ReturnType<typeof supabaseAnon>, t: 'atp' | 'wta', strict: boolean): Promise<LigneAlias[]> {
   const { data, error } = await sb.from('tn_elo_maison_alias').select('player_id, ta_slug').eq('tour', t).range(0, 4999);
   if (error) {
-    if (!tableAbsente(error.code)) console.error(`Alias d'Elo maison (${t}) : ${error.message}`);
+    if (tableAbsente(error.code)) return [];
+    if (strict) throw new Error(`Alias d'Elo maison (${t}) : ${error.message}`);
+    console.error(`Alias d'Elo maison (${t}) : ${error.message}`);
     return [];
   }
   return (data ?? []) as LigneAlias[];
@@ -443,6 +522,7 @@ async function completerRangsDepuisTa(
   sb: ReturnType<typeof supabaseAnon>,
   t: 'atp' | 'wta',
   lignes: TaEloRow[],
+  strict: boolean,
 ): Promise<void> {
   if (!lignes.some((l) => l.atp_rank == null)) return;
   const { data, error } = await sb
@@ -452,6 +532,7 @@ async function completerRangsDepuisTa(
     .not('atp_rank', 'is', null)
     .range(0, 4999);
   if (error) {
+    if (strict) throw new Error(`Rangs ATP (ta_elo ${t}) : ${error.message}`);
     console.error(`Rangs ATP (ta_elo ${t}) : ${error.message}`);
     return;
   }

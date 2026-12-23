@@ -7,7 +7,7 @@ import { chargerBlendProduction } from './cotesBlend';
 import { simulerDepuis } from '@/lib/montecarlo';
 import type { Match, Player } from '@/lib/types';
 
-/** Nombre de simulations Monte Carlo (cf. moteur : 5-10 s sur un tableau de 128). */
+/** Nombre de simulations Monte Carlo (≈ 0,5 s sur un tableau de 128, cf. lib/montecarloTournoi.ts). */
 const N_SIMULATIONS = 20000;
 /** Graine fixe → projections reproductibles. */
 const SEED = 42;
@@ -41,8 +41,9 @@ export interface EngineInput {
  * réels de ce tour, cf. simulerDepuis) et met le résultat en cache dans
  * tn_projections, indexé par (tournoi, from_round).
  *
- * Coûteux (plusieurs secondes) : à n'appeler qu'à l'import ou en fallback,
- * jamais à chaque affichage.
+ * Environ une demi-seconde sur un tableau de 128 : à l'import, ou au premier
+ * affichage d'un tour. Une écriture ratée est journalisée mais ne fait pas
+ * échouer l'appel : le résultat calculé reste bon, seul le cache manquera.
  *
  * BLEND ELO/COTES : la simulation est désormais nourrie par
  * `chargerBlendProduction` (db/cotesBlend.ts) — Elo seul par défaut,
@@ -78,8 +79,6 @@ export async function computeAndStoreProjections(
     undefined,
     probabiliteMatch,
   );
-
-  const sb = supabaseAdmin();
 
   // On ne garde que les lignes utiles : présence > 0 (couvre aussi
   // e_points > 0, puisqu'il faut être présent pour marquer).
@@ -119,14 +118,24 @@ export async function computeAndStoreProjections(
     }
   }
 
-  await sb
-    .from('tn_projections')
-    .delete()
-    .eq('tournament_id', tournament.id)
-    .eq('from_round', fromRound);
-  if (rows.length) {
-    const { error } = await sb.from('tn_projections').insert(rows);
-    if (error) throw new Error(`Projections : ${error.message}`);
+  try {
+    const sb = supabaseAdmin();
+    const { error: eSuppression } = await sb
+      .from('tn_projections')
+      .delete()
+      .eq('tournament_id', tournament.id)
+      .eq('from_round', fromRound);
+    if (eSuppression) throw new Error(eSuppression.message);
+    if (rows.length) {
+      // `upsert` : deux écrans ouverts en même temps sur un cache vide écrivent
+      // les mêmes lignes (graine fixe), sans se gêner.
+      const { error } = await sb
+        .from('tn_projections')
+        .upsert(rows, { onConflict: 'tournament_id,from_round,player_id,round' });
+      if (error) throw new Error(error.message);
+    }
+  } catch (e) {
+    console.error(`Projections non mises en cache (${tournament.id}, ${fromRound}) :`, (e as Error).message);
   }
 
   // `mc.presence` s'arrête aux tours ; on y greffe P(titre) pour que la valeur
@@ -163,11 +172,7 @@ function lireCache(
  * JAMAIS de simulation. `null` si le cache est absent ou périmé (antérieur à
  * l'ajout de P(titre), cf. `getProjections`).
  *
- * Séparé de `getProjections` pour les appelants qui doivent rester rapides
- * même quand le cache est froid (cf. `db/reference.ts` : la page
- * Résultats ne doit jamais attendre une simulation Monte Carlo de plusieurs
- * secondes par tour manquant — mesuré à ~49 s sur un Grand Chelem avec
- * plusieurs tours non mis en cache, cf. mémoire perf-resultats-chargerreference).
+ * Les écrans passent par `getProjections`, qui calcule ce qui manque.
  */
 export async function projectionsEnCache(
   tournamentId: string,

@@ -34,10 +34,9 @@ export default async function ResultatsPage({
 }) {
   const { id } = await params;
   await redirigerSiMasters(id);
-  const tournoi = await getTournament(id);
+  const [tournoi, picks, matchRows] = await Promise.all([getTournament(id), getPicks(id), getMatchRows(id)]);
   if (!tournoi) notFound();
 
-  const picks = await getPicks(id);
   const players = await getPlayerRows(picks.map((p) => p.player_id));
   const nomDe = new Map(players.map((p) => [p.id, p.name]));
 
@@ -60,7 +59,6 @@ export default async function ResultatsPage({
 
   // Un pick n'a de points que si son match est joué : on repère les picks
   // dont le match n'est pas encore terminé (info d'affichage).
-  const matchRows = await getMatchRows(id);
   const statutMatch = (round: string, playerId: string) => {
     const m = matchRows.find(
       (mm) =>
@@ -129,17 +127,18 @@ export default async function ResultatsPage({
           Aucun pick pour ce tournoi. Rends-toi sur l&apos;onglet Picks.
         </p>
       ) : (
-        // Sur téléphone, le tableau (8 colonnes) défile dans son cadre au lieu d'élargir toute la page.
+        // Au téléphone, l'essentiel tient sans défiler (joueur, total, espéré) : la moitié
+        // passe sous le tour, et le détail du score sous le nom.
         <div className="overflow-x-auto">
-        <table className="w-full min-w-[26rem] text-sm">
+        <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
               <th className="py-2 pr-3 font-medium">Tour</th>
-              <th className="py-2 pr-3 font-medium">Moitié</th>
+              <th className="py-2 pr-3 font-medium max-sm:hidden">Moitié</th>
               <th className="py-2 pr-3 font-medium">Joueur</th>
-              <th className="py-2 pr-3 text-right font-medium">Match</th>
-              <th className="py-2 pr-3 text-right font-medium">Net sets</th>
-              <th className="py-2 pr-3 text-right font-medium">Net games</th>
+              <th className="py-2 pr-3 text-right font-medium max-sm:hidden">Match</th>
+              <th className="py-2 pr-3 text-right font-medium max-sm:hidden">Net sets</th>
+              <th className="py-2 pr-3 text-right font-medium max-sm:hidden">Net games</th>
               <th className="py-2 pr-3 text-right font-medium">Total</th>
               <th className="py-2 pr-3 text-right font-medium">Espéré</th>
             </tr>
@@ -153,8 +152,11 @@ export default async function ResultatsPage({
                   key={p.id}
                   className="border-b border-zinc-100"
                 >
-                  <td className="py-1.5 pr-3 font-medium">{p.round}</td>
-                  <td className="py-1.5 pr-3 text-zinc-500">
+                  <td className="py-1.5 pr-3 font-medium">
+                    {p.round}
+                    {p.half && <span className="block text-xs font-normal text-zinc-500 sm:hidden">{HALF_LABEL[p.half]}</span>}
+                  </td>
+                  <td className="py-1.5 pr-3 text-zinc-500 max-sm:hidden">
                     {p.half ? HALF_LABEL[p.half] : '—'}
                   </td>
                   <td className="py-1.5 pr-3 font-medium text-moi">
@@ -164,14 +166,19 @@ export default async function ResultatsPage({
                         ({estEnCours(st) ? 'en cours' : 'à jouer'})
                       </span>
                     )}
+                    {p.points_match !== null && (
+                      <span className="block text-xs font-normal tabular-nums text-zinc-500 sm:hidden">
+                        match {num(p.points_match)} · sets {num(p.points_sets)} · jeux {num(p.points_games)}
+                      </span>
+                    )}
                   </td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">
+                  <td className="py-1.5 pr-3 text-right tabular-nums max-sm:hidden">
                     {num(p.points_match)}
                   </td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">
+                  <td className="py-1.5 pr-3 text-right tabular-nums max-sm:hidden">
                     {num(p.points_sets)}
                   </td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">
+                  <td className="py-1.5 pr-3 text-right tabular-nums max-sm:hidden">
                     {num(p.points_games)}
                   </td>
                   <td className={`py-1.5 pr-3 text-right font-semibold tabular-nums ${enAttente ? '' : couleurPoints(p.points)}`}>
@@ -186,7 +193,10 @@ export default async function ResultatsPage({
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-zinc-300">
-              <td colSpan={6} className="py-2 pr-3 text-right font-medium">
+              <td colSpan={2} className="py-2 pr-3 text-right font-medium sm:hidden">
+                Total
+              </td>
+              <td colSpan={6} className="py-2 pr-3 text-right font-medium max-sm:hidden">
                 Total
               </td>
               <td className="py-2 pr-3 text-right font-semibold tabular-nums">

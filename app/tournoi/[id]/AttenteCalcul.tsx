@@ -9,14 +9,11 @@ const INTERVALLE_MS = 6000;
 const ESSAIS_MAX = 10;
 
 /**
- * Cache Monte Carlo froid : la page a programmé le calcul en arrière-plan
- * (after(), cf. picks/page.tsx). Au lieu de demander « recharge la page »,
- * on relit le rendu serveur toutes les 6 s jusqu'à ce que le cache soit
- * rempli — ce composant disparaît alors de lui-même avec le reste du rendu.
- *
- * Chaque relecture sur cache encore froid reprogramme le même calcul :
- * déterministe (graine fixe), il réécrit les mêmes lignes. D'où un plafond
- * d'essais, puis la main rendue à l'utilisateur.
+ * Secours : la simulation se fait normalement pendant l'affichage (≈ 0,5 s).
+ * Quand elle a échoué (base injoignable un instant, tour pas encore constitué),
+ * on relit le rendu serveur toutes les 6 s au lieu de demander « recharge la
+ * page » ; ce composant disparaît de lui-même dès que le calcul aboutit. Au
+ * bout d'une minute, la main est rendue à l'utilisateur.
  */
 export default function AttenteCalcul({ quoi }: { quoi: string }) {
   const router = useRouter();

@@ -284,9 +284,25 @@ export const GROUPES: Groupe[] = [
         attention: [
           'Avant un ré-amorçage, il faut combler l’archive (figée à juin 2026) avec l’API : ~50 requêtes par jour, donc plusieurs jours.',
           'L’Elo maison consomme 1 à 3 requêtes API par circuit et par jour, sur le même quota que les tableaux.',
+          'Après une correction faite à la main dans la base (ou un ré-amorçage), l’app peut garder les anciennes notes jusqu’à environ une heure. Le passage quotidien, lui, est pris en compte tout de suite ou presque.',
         ],
         doc: 'docs/elo-maison.md',
-        maj: '2026-10-23',
+        maj: '2026-12-23',
+      },
+      {
+        id: 'calendrier-saison',
+        titre: 'Ajouter le calendrier d’une nouvelle saison',
+        resume: 'Donner à l’app les vraies dates de début des tournois ATP et WTA.',
+        quand: 'Chaque automne, dès que les calendriers de l’année suivante sont publiés (2027 est déjà fait).',
+        etapes: [
+          'Demander à Claude : « ajoute le calendrier de la saison 2028 ».',
+          'Il ajoute les dates dans `lib/calendrierDonnees.ts` (`DEBUTS_EXACTS`), et une fiche pour chaque tournoi nouveau (surface, catégorie).',
+          'Les tests vérifient que chaque date correspond à un tournoi connu et tombe à la bonne période.',
+        ],
+        attention: [
+          'Sans ces dates, un tournoi importé avec le bookmarklet peut être daté une semaine trop tard. Un import depuis l’API garde la date de l’API.',
+        ],
+        maj: '2026-12-23',
       },
       {
         id: 'bracket-thomas',

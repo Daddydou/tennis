@@ -8,7 +8,7 @@
  *
  *   npm run test:bracketsim
  *
- * Fixture volontairement réduite à 3 tours (QF/SF/F, barème 1/2/4 pts) au
+ * Fixture volontairement réduite à 3 tours (QF/SF/F, barème Davis 2/4/8 pts) au
  * lieu des 7 tours réels d'un tableau de 128 (16/32/64 à ces mêmes tours) :
  * seule la STRUCTURE (qui joue qui) doit être fidèle au cas réel pour que le
  * test vaille quelque chose, pas l'échelle absolue des points. Les noms et
@@ -62,7 +62,9 @@ function assert(cond: boolean, msg: string) {
 /* ========================================================================
  * FIXTURE — quart de tableau réel de l'US Open 2026 (ATP)
  * ======================================================================== */
-const rounds = ['QF', 'SF', 'F']; // points 1, 2, 4
+// Trois tours QF/SF/F : c'est la signature d'une Coupe Davis (estDavis), dont les
+// points de bracket sont doublés depuis la PR #91.
+const rounds = ['QF', 'SF', 'F']; // points 2, 4, 8
 const ZVEREV = 'Z355';
 const VDZ = 'V812';
 const KHACHANOV = 'KE29';
@@ -208,7 +210,7 @@ const predsThomas = predsSuivant(TIAFOE);
   const arbreScenario = resoudreArbre(matches, rounds, (r, p) => scenarioClic.get(cleDuel(r, p)) ?? null);
   const ptsMoi = scoreDuStock(predsMoi, arbreScenario, rounds);
   const ptsThomas = scoreDuStock(predsThomas, arbreScenario, rounds);
-  assert(ptsMoi === 1, `un clic sur QF/0 -> Zverev rapporte des points à Moi qui l'a pronostiqué (obtenu ${ptsMoi}, attendu 1)`);
+  assert(ptsMoi === 2, `un clic sur QF/0 -> Zverev rapporte des points à Moi qui l'a pronostiqué (obtenu ${ptsMoi}, attendu 2)`);
   assert(ptsThomas === 0, "le même clic ne rapporte rien à Thomas, dont le pronostic (Tiafoe) ne joue pas QF/0 (0 attendu, pas un bug)");
 }
 
@@ -323,11 +325,11 @@ const stocksMC: StockBracket[] = [
   const scenarioFinale = new Map([[cleDuel('F', 0), TIAFOE]]);
   const arbreScenarioFinale = resoudreArbre(matchesFinaleAvecSF, rounds, (r, p) => scenarioFinale.get(cleDuel(r, p)) ?? null);
   const dejaGagneThomas = scoreDuStock(avantF, arbreScenarioFinale, rounds);
-  assert(dejaGagneThomas === 3, `déjà gagné de Thomas avant la finale = QF (1) + SF (2) = 3 (obtenu ${dejaGagneThomas})`);
+  assert(dejaGagneThomas === 6, `déjà gagné de Thomas avant la finale = QF (2) + SF (4) = 6 (obtenu ${dejaGagneThomas})`);
 
   const predsFRoundThomas = new Map([...predsThomas].filter(([cle]) => cle.split('|')[0] === roundChoisi));
   const simulesThomas = scoreDuStock(predsFRoundThomas, arbreScenarioFinale, rounds);
-  assert(simulesThomas === 4, `simulés de Thomas sur la finale = 4 points (Tiafoe pronostiqué et retenu par le scénario, obtenu ${simulesThomas})`);
+  assert(simulesThomas === 8, `simulés de Thomas sur la finale = 8 points (Tiafoe pronostiqué et retenu par le scénario, obtenu ${simulesThomas})`);
 
   const totalThomas = dejaGagneThomas + simulesThomas;
   const atteignablesFinale = ensemblesAtteignables(matchesFinaleAvecSF, rounds);
@@ -357,10 +359,10 @@ const stocksMC: StockBracket[] = [
   const scenarioSF = new Map([[cleDuel('SF', 1), TIAFOE]]); // déjà réel, mais couvre le clic bloc 2
   const arbreScenarioSF = resoudreArbre(matchesFinaleAvecSF, rounds, (r, p) => scenarioSF.get(cleDuel(r, p)) ?? null);
   const dejaGagneAvantSF = scoreDuStock(avantSF, arbreScenarioSF, rounds);
-  assert(dejaGagneAvantSF === 1, `déjà gagné de Thomas avant SF = QF seul (1 point, obtenu ${dejaGagneAvantSF})`);
+  assert(dejaGagneAvantSF === 2, `déjà gagné de Thomas avant SF = QF seul (2 points, obtenu ${dejaGagneAvantSF})`);
   const predsSFRoundThomas = new Map([...predsThomas].filter(([cle]) => cle.split('|')[0] === roundSF));
   const simulesSF = scoreDuStock(predsSFRoundThomas, arbreScenarioSF, rounds);
-  assert(simulesSF === 2, `simulés de Thomas sur SF = 2 points (obtenu ${simulesSF})`);
+  assert(simulesSF === 4, `simulés de Thomas sur SF = 4 points (obtenu ${simulesSF})`);
 
   const maxThomasAvantSF = maxPossibleStock(
     dejaGagneAvantSF,
