@@ -6,6 +6,7 @@
  * Module PUR (ni Next ni Supabase).
  */
 import { pVictoire } from './elo';
+import { pMatchSelonFormat, type FormatMatch } from './formatMatch';
 import type { VueMasters } from './mastersVue';
 
 export interface PickMastersAnalyse {
@@ -37,8 +38,10 @@ export function analyserMatchsMasters(args: {
   vue: VueMasters;
   elo: Record<string, number>;
   picks: PickMastersAnalyse[];
+  /** Format des matchs (défaut : 'standard'). Next Gen : la chance de gagner est resserrée vers 50 %. */
+  format?: FormatMatch;
 }): MatchAnalyseMasters[] {
-  const { vue, elo, picks } = args;
+  const { vue, elo, picks, format = 'standard' } = args;
 
   const joueuse = (id: string, adv: string): JoueuseAnalyseMasters => {
     const e = elo[id];
@@ -46,7 +49,7 @@ export function analyserMatchsMasters(args: {
     return {
       id,
       elo: e === undefined ? null : Math.round(e),
-      proba: e === undefined || ea === undefined ? null : pVictoire(e, ea),
+      proba: e === undefined || ea === undefined ? null : pMatchSelonFormat(pVictoire(e, ea), format),
       picks: picks.filter((p) => p.playerId === id).map((p) => ({ participant: p.participant, round: p.round })),
     };
   };

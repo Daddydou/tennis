@@ -25,6 +25,22 @@ npm run import:masters -- --tournoi=<id Game Tracker> --debut=AAAA-MM-JJ --ecrir
 - `--debut` (date du premier match) ne sert qu'à la création.
 - Les écrans des tournois à tableau (Tableau, Picks, Bracket, Fantasy, Prédictions, Résultats) n'ont pas de sens pour un Masters (Bracket, Fantasy, Prédictions, Résultats renvoient vers le Dashboard). Un Masters a quatre onglets : **Dashboard** (synthèse : classement des picks, résultats, accès aux onglets), **Tableau** (poules, classements, demies, finale), **Picks** (picks proposés par journée, joueuses avec adversaire, Elo, chance de gagner et qui les a pickées, panneau Game Tracker) et **Pronostic** (classement des poules, demies, championne). Code : `MastersEcrans.tsx` (un composant par onglet), `MastersPieces.tsx`, `lib/mastersAnalyse.ts`, `onglets.ts` (`ONGLETS_MASTERS`).
 
+### Depuis l'application (boutons) et Next Gen ATP Finals
+
+Mêmes données que la commande, sans terminal : carte « Masters / Next Gen depuis l'application de Thomas » sur l'écran Import (aperçu, puis import avec la date du premier match) et bouton `Synchroniser avec Thomas` sur le Dashboard (nouveaux duels + picks). Code : `app/import/masters/actions.ts` (Server Actions, session vérifiée, lectures seules chez Game Tracker), `db/importMastersGT.ts` (orchestration), `lib/mastersImport.ts` (plan pur, partagé avec la commande).
+
+**Next Gen ATP Finals** (9-13 décembre 2026, 8 joueurs de 20 ans et moins) : même structure que les ATP Finals (`J1, J2, J3, SF, F`), reconnu par le nom du tournoi. Catégorie `nextgen`, `best_of = 5`. Le format (meilleur des 5, sets à 4 jeux, tie-break à 3-3, jeux sans avantage) est dans `lib/formatMatch.ts` :
+- simulation et probabilités : `mastersSim`, `mastersAnalyse` et `mastersConseils` reçoivent `format: formatDuTournoi(tournoi)` ; la probabilité de victoire vient de l'Elo général converti (`pMatchNextGen`), jamais de l'écart Elo bo5 ;
+- points d'un pick : barème inchangé (`lib/scoring.ts`), `setTermine` et `scoreMatch` reçoivent `jeuxParSet = 4` quand il faut juger un set d'un match abandonné ;
+- Elo maison : `db/eloMaison.ts` ignore les matchs d'un tournoi Next Gen (`estTournoiNextGen`) ;
+- joueurs : `lib/nextGen2026.ts` liste les huit ; les absents de la base sont créés à l'import, et `D. Blanch` reçoit un alias Elo vers Darwin (`tn_elo_maison_alias`, homonyme de Dali) ;
+- poules : `classementPoule` couvre le règlement (victoires, confrontation directe, % de sets, % de jeux sur les matchs entre ex æquo). Le dernier recours de l'ATP (classement mondial) n'est pas codé : une égalité parfaite reste affichée comme égalité (`qualifies` renvoie null), testé dans `lib/__tests__/mastersPouleNextGen.test.ts`.
+
+Écarts connus (à décider) :
+- `tn_score_match` / `tn_recompute_picks` (SQL) ignorent, dans un match ABANDONNÉ, les sets finis avec moins de 6 jeux : un set Next Gen 4-1 serait ignoré dans le total de points. Les matchs terminés normalement ne sont pas touchés. Corriger demande une migration (nouvelle fonction SQL) : non faite, à valider.
+- Le forfait gagné vaut 5 points (le 10 points ne s'applique qu'en 3 sets, `pointsForfaitPour`).
+- L'API de Thomas ne donne pas encore les pronostics de poule des Finals : à saisir à la main (onglet Pronostic).
+
 ## Résultats des matchs (API tennis)
 
 Source : le tableau des singles de l'API tennis (« WTA Finals - Indian Wells », 1 requête sur les 50 par jour). Il publie dès le vendredi les 12 matchs de poule **sans jour** (paires de joueuses, horaires quand ils sont programmés), puis demies et finale. Le rattachement à nos matchs se fait par la **paire de joueuses**, jamais par une position (`lib/mastersResultats.ts`) :

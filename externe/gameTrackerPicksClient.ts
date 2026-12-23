@@ -1,4 +1,5 @@
 import {
+  ErreurFormatGT,
   lireEtatGT,
   lireReponsePostGT,
   lireTournoisPicksGT,
@@ -6,6 +7,7 @@ import {
   type ReponsePostGT,
   type TournoiPicksGT,
 } from '@/lib/gameTrackerPicks';
+import type { PicksGT } from '@/lib/mastersImport';
 
 /**
  * CLIENT HTTP DE L'API « PICKS TENNIS » DE GAME TRACKER — lecture ET écriture.
@@ -137,6 +139,34 @@ async function appeler(
 /** GET /picks/tournois : les tournois où l'on peut piquer. */
 export async function listerTournoisPicks(faireFetch: Fetch = fetch): Promise<TournoiPicksGT[]> {
   return lireTournoisPicksGT((await appeler('/tournois', { method: 'GET' }, faireFetch)).json);
+}
+
+/**
+ * GET /picks?tournoi=<id>, réponse BRUTE (lecture seule) : composition des poules et duels du jour
+ * (`adversaires`), que `etatPicksGT` ne garde pas. Sert à l'import d'un Masters (lib/mastersImport.ts).
+ * Seule la forme du tournoi est vérifiée ici ; le plan d'import vérifie le reste.
+ */
+export async function lirePicksBrutGT(tournoiId: string, faireFetch: Fetch = fetch): Promise<PicksGT> {
+  const { json } = await appeler(`?tournoi=${encodeURIComponent(tournoiId)}`, { method: 'GET' }, faireFetch);
+  const t = typeof json === 'object' && json !== null ? (json as Record<string, unknown>).tournoi : null;
+  const o = typeof t === 'object' && t !== null ? (t as Record<string, unknown>) : null;
+  if (!o || typeof o.id !== 'string' || typeof o.nom !== 'string' || typeof o.tour !== 'string' || typeof o.annee !== 'number' || typeof o.drawSize !== 'number') {
+    throw new ErreurFormatGT('tournoi', 'un tournoi (id, nom, tour, annee, drawSize)');
+  }
+  const r = json as Record<string, unknown>;
+  return {
+    tournoi: {
+      id: o.id,
+      nom: o.nom,
+      tour: o.tour,
+      annee: o.annee,
+      type: typeof o.type === 'string' ? o.type : '',
+      surface: typeof o.surface === 'string' ? o.surface : null,
+      drawSize: o.drawSize,
+    },
+    tourOuvert: (r.tourOuvert ?? null) as PicksGT['tourOuvert'],
+    toursAVenir: (Array.isArray(r.toursAVenir) ? r.toursAVenir : []) as PicksGT['toursAVenir'],
+  };
 }
 
 /** GET /picks?tournoi=<id> : pool, pick actuel, tours verrouillés, classement. */

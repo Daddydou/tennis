@@ -1,6 +1,7 @@
 import { chargerIndexElo, resoudreElosParJoueur } from '@/db/elo';
 import { getParticipants, getPlayerRows, getTousLesPicks, type MatchRow, type TournamentRow } from '@/db/queries';
 import { eloEffectif } from '@/lib/elo';
+import { formatDuTournoi } from '@/lib/formatMatch';
 import type { PickMasters } from '@/lib/masters';
 import { proposerPicks, proposerPronostic, type PickConseille, type PronosticPropose } from '@/lib/mastersConseils';
 import { simulerMasters, TOURS_SIM, type ResultatSim, type TourSim } from '@/lib/mastersSim';
@@ -59,7 +60,8 @@ export async function calculerConseilsMasters(tournoi: TournamentRow, rows: Matc
   const elo = new Map(ids.map((id) => [id, eloEffectif(elos[id]?.eloOverall ?? 1500, elos[id]?.eloHard ?? null, POIDS_SURFACE)]));
   const eloIncertain = ids.filter((id) => !elos[id] || elos[id].source === 'defaut' || elos[id].source === 'ambigu');
 
-  const sim = simulerMasters({ poules, elo, matchs: lignes, simulations: 10000, graine: 2026 });
+  // Next Gen : bo5 en sets de 4 jeux (lib/formatMatch.ts) ; l'Elo reste l'Elo général, sans `ecartBo5`.
+  const sim = simulerMasters({ poules, elo, matchs: lignes, simulations: 10000, graine: 2026, format: formatDuTournoi(tournoi) });
   const existants: PickMasters[] = tousLesPicks
     .filter((p) => p.participant_id === null)
     .map((p) => ({ round: p.round, half: p.half, playerId: p.player_id }));
