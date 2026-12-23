@@ -179,11 +179,11 @@ export function NomStock({ stock }: { stock: Pick<StockStat, 'id' | 'nom'> }) {
 /*  Courbe des points cumulés                                                  */
 /* -------------------------------------------------------------------------- */
 
-/** Style de trait de chaque stock : la couleur ne porte pas seule la différence (trait plein / tirets / points). */
+/** Style de trait de chaque stock (couleurs --color-participant-* de globals.css) : la couleur ne porte pas seule la différence (trait plein / tirets / points). */
 const TRAITS = [
-  { couleur: '#0b4f9c', tirets: undefined, epaisseur: 3 },
-  { couleur: '#475569', tirets: '7 4', epaisseur: 2.5 },
-  { couleur: '#1e293b', tirets: '1.5 4', epaisseur: 3 },
+  { couleur: '#d7f25a', tirets: undefined, epaisseur: 3 },
+  { couleur: '#b9a3ff', tirets: '7 4', epaisseur: 2.5 },
+  { couleur: '#f2a65a', tirets: '1.5 4', epaisseur: 3 },
 ];
 
 export function CourbeCumuls({
@@ -206,8 +206,8 @@ export function CourbeCumuls({
       <svg viewBox={`0 0 ${L} ${H}`} className="w-full" role="img" aria-label="Points cumulés après chaque tournoi">
         {graduations.map((g) => (
           <g key={g}>
-            <line x1={m.g} x2={L - m.d} y1={y(g)} y2={y(g)} stroke="#e4e4e7" />
-            <text x={m.g - 6} y={y(g) + 4} textAnchor="end" fontSize="11" fill="#566274">
+            <line x1={m.g} x2={L - m.d} y1={y(g)} y2={y(g)} stroke="currentColor" strokeOpacity={0.15} />
+            <text x={m.g - 6} y={y(g) + 4} textAnchor="end" fontSize="11" fill="currentColor" fillOpacity={0.65}>
               {g}
             </text>
           </g>
@@ -233,10 +233,10 @@ export function CourbeCumuls({
             </g>
           );
         })}
-        <text x={m.g} y={H - 6} fontSize="11" fill="#566274">
+        <text x={m.g} y={H - 6} fontSize="11" fill="currentColor" fillOpacity={0.65}>
           {n > 0 ? `1er : ${etiquettes[0]}` : ''}
         </text>
-        <text x={L - m.d} y={H - 6} fontSize="11" fill="#566274" textAnchor="end">
+        <text x={L - m.d} y={H - 6} fontSize="11" fill="currentColor" fillOpacity={0.65} textAnchor="end">
           {n > 1 ? `dernier : ${etiquettes[n - 1]}` : ''}
         </text>
       </svg>

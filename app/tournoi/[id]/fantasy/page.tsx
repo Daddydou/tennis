@@ -1,16 +1,14 @@
 import { redirigerSiMasters } from '../garde';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { after } from 'next/server';
 import AttenteCalcul from '../AttenteCalcul';
 import NoteCotesUtilisees from '../NoteCotesUtilisees';
 import EquipeFantasy, { type MembreVue } from './EquipeFantasy';
 import { loadEngineData, surfacePourElo } from '@/db/queries';
 import {
-  computeAndStoreFantasy,
   contexteFantasy,
   equipeEvalueeFigee,
-  fantasyEnCache,
+  getFantasy,
   type Fantasy,
 } from '@/db/fantasy';
 import { chargerBlendProduction } from '@/db/cotesBlend';
@@ -54,28 +52,18 @@ export default async function FantasyPage({
   // (cf. db/fantasy.ts). L'écran affiche donc toujours la même équipe,
   // que le tournoi soit à venir, en cours ou terminé.
   //
-  // NE BLOQUE JAMAIS sur un cache froid (même correctif que Picks/Simulateur/
-  // Résultats, cf. db/reference.ts et mémoire
-  // perf-resultats-chargerreference) : `getFantasy` délègue à `getProjections`,
-  // qui relance une simulation Monte Carlo (20 000 tirages) si le cache
-  // manque — mesuré à 30-52 s sur un tableau de 128. `fantasyEnCache` lit
-  // SEULEMENT le cache ; un cache manquant est ignoré POUR CETTE REQUÊTE
-  // (équipe vide, signalée) et son calcul programmé en arrière-plan via
-  // `after()` — la page répond tout de suite et se complète d'elle-même à
-  // la visite suivante.
-  const depuisCache = await fantasyEnCache(engine);
-  const fantasyCalculEnCours = !depuisCache;
+  // Lue en cache, ou calculée ici même au premier affichage (moins d'une seconde).
+  const [calculee, { coteUtilisables }] = await Promise.all([
+    getFantasy(engine).catch((e: Error) => {
+      console.error(`Fantasy (${id}) :`, e.message);
+      return null;
+    }),
+    // Traçabilité du blend Elo/cotes (cf. db/cotesBlend.ts) : indépendante du
+    // cache tn_fantasy, toujours à jour.
+    chargerBlendProduction(id),
+  ]);
   const fantasy: Fantasy =
-    depuisCache ?? { ...contexteFantasy(tournament), tirage: rounds[0] ?? '', joueurs: {} };
-  if (fantasyCalculEnCours) {
-    after(async () => {
-      try {
-        await computeAndStoreFantasy(engine);
-      } catch (e) {
-        console.error(`Fantasy en arrière-plan (${id}) :`, (e as Error).message);
-      }
-    });
-  }
+    calculee ?? { ...contexteFantasy(tournament), tirage: rounds[0] ?? '', joueurs: {} };
 
   const paliers = compositionPour(fantasy.famille, tournament);
 
@@ -134,19 +122,14 @@ export default async function FantasyPage({
     (pid) => (players[pid]?.rank ?? null) === null,
   ).length;
 
-  // Traçabilité du blend Elo/cotes (cf. db/cotesBlend.ts) : indépendante
-  // du cache tn_fantasy, toujours à jour — une lecture légère de tn_odds,
-  // jamais une resimulation.
-  const { coteUtilisables } = await chargerBlendProduction(id);
-
   return (
     <div className="space-y-5">
-      {/* Cache froid : la page se complète d'elle-même (même composant que Picks). */}
-      {fantasyCalculEnCours && <AttenteCalcul quoi="de l’équipe Fantasy" />}
+      {/* Calcul en échec : on le dit, et l'écran réessaie de lui-même. */}
+      {!calculee && <AttenteCalcul quoi="de l’équipe Fantasy" />}
 
       <EquipeFantasy equipe={vue} termine={evaluation.termine} />
 
-      {!fantasyCalculEnCours && (
+      {calculee && (
         <Link href={`/tournoi/${id}/fantasy/scenario`} className={lienBouton}>
           Et si… ajuster les probabilités d&apos;un tour
         </Link>

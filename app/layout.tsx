@@ -98,7 +98,7 @@ export default async function RootLayout({
             )}
             <Link
               href="/"
-              className="titre-espace justify-self-center pl-[0.6em] text-sm tracking-[0.6em] text-zinc-900 transition hover:text-zinc-950"
+              className="titre-espace inline-flex min-h-11 items-center justify-self-center pl-[0.6em] text-sm tracking-[0.6em] text-zinc-900 transition hover:text-zinc-950"
             >
               Tennis
             </Link>

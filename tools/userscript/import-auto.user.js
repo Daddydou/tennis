@@ -75,7 +75,8 @@
     const t = o.tournament ?? {};
     const matchesRaw = o.matches ?? [];
     const sourceUrl = String(o.source_url ?? o.sourceUrl ?? "");
-    const matches = matchesRaw.map((m) => {
+    const duTableau = matchesRaw.filter((m) => !/qualif/i.test(`${m.round ?? ""} ${m.round_label ?? m.roundLabel ?? ""}`));
+    const matches = duTableau.map((m) => {
       const players = m.players ?? [];
       return {
         matchId: m.match_id ?? m.matchId ?? null,

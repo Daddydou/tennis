@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { supabaseAnon } from './anon';
 import type {
   BracketRoundPickRow,
@@ -14,6 +15,11 @@ import type {
 /*  Lectures — clé anon uniquement (policies RLS `for select to anon`).        */
 /*  Ce module ne contient aucune écriture : il est donc utilisable aussi bien  */
 /*  depuis un Server Component que depuis le navigateur.                      */
+/*                                                                            */
+/*  `cache` (React) : le cadre du tournoi, sa garde et l'écran lisent les     */
+/*  mêmes lignes ; pendant UN affichage, chaque lecture ne part qu'une fois.  */
+/*  Hors d'un affichage (action, route, script), rien n'est gardé. Ne jamais  */
+/*  modifier sur place un tableau reçu d'ici : il est partagé.                */
 /* -------------------------------------------------------------------------- */
 
 /**
@@ -24,7 +30,7 @@ import type {
  * `lib/calendrier.ts`). On les renvoie en dernier, départagées par année puis
  * par date d'import — jamais mélangées aux tournois datés.
  */
-export async function listTournaments(): Promise<TournamentRow[]> {
+export const listTournaments = cache(async (): Promise<TournamentRow[]> => {
   const sb = supabaseAnon();
   const { data, error } = await sb
     .from('tn_tournaments')
@@ -34,9 +40,9 @@ export async function listTournaments(): Promise<TournamentRow[]> {
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as TournamentRow[];
-}
+});
 
-export async function getTournament(id: string): Promise<TournamentRow | null> {
+export const getTournament = cache(async (id: string): Promise<TournamentRow | null> => {
   const sb = supabaseAnon();
   const { data, error } = await sb
     .from('tn_tournaments')
@@ -45,9 +51,9 @@ export async function getTournament(id: string): Promise<TournamentRow | null> {
     .maybeSingle();
   if (error) throw new Error(error.message);
   return (data as TournamentRow) ?? null;
-}
+});
 
-export async function getMatchRows(tournamentId: string): Promise<MatchRow[]> {
+export const getMatchRows = cache(async (tournamentId: string): Promise<MatchRow[]> => {
   const sb = supabaseAnon();
   const { data, error } = await sb
     .from('tn_matches')
@@ -57,7 +63,7 @@ export async function getMatchRows(tournamentId: string): Promise<MatchRow[]> {
     .order('position', { ascending: true });
   if (error) throw new Error(error.message);
   return (data ?? []) as MatchRow[];
-}
+});
 
 export async function getPlayerRows(ids: string[]): Promise<PlayerRow[]> {
   if (ids.length === 0) return [];
@@ -99,15 +105,15 @@ export async function getPicks(
  * simulateur, pour les points déjà inscrits) : ne pas s'en servir pour
  * « mes » picks, cf. `getPicks`.
  */
-export async function getTousLesPicks(tournamentId: string): Promise<PickRow[]> {
+export const getTousLesPicks = cache(async (tournamentId: string): Promise<PickRow[]> => {
   const sb = supabaseAnon();
   const { data, error } = await sb.from('tn_picks').select('*').eq('tournament_id', tournamentId);
   if (error) throw new Error(error.message);
   return (data ?? []) as PickRow[];
-}
+});
 
 /** Participants du groupe, par ordre alphabétique — configurables, cf. /participants. */
-export async function getParticipants(): Promise<ParticipantRow[]> {
+export const getParticipants = cache(async (): Promise<ParticipantRow[]> => {
   const sb = supabaseAnon();
   const { data, error } = await sb
     .from('tn_participants')
@@ -115,7 +121,7 @@ export async function getParticipants(): Promise<ParticipantRow[]> {
     .order('name', { ascending: true });
   if (error) throw new Error(error.message);
   return (data ?? []) as ParticipantRow[];
-}
+});
 
 /**
  * Nombre de picks de chaque participant, tous tournois confondus — pour

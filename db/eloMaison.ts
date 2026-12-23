@@ -1,6 +1,7 @@
 import 'server-only';
 import { supabaseAdmin } from './server';
 import { cleApi } from './importApi';
+import { viderCacheIndexElo } from './elo';
 import { HOTE_API } from '@/lib/extract/matchstat';
 import {
   colonnesApp,
@@ -266,7 +267,12 @@ export async function mettreAJourEloMaison(budgetMax = 6, maintenant = new Date(
   if (!cleApi()) return [];
   const budget: Budget = { reste: budgetMax };
   const out: RapportEloMaison[] = [];
-  for (const tour of ['atp', 'wta'] as const) out.push(await mettreAJourCircuit(tour, budget, maintenant));
+  try {
+    for (const tour of ['atp', 'wta'] as const) out.push(await mettreAJourCircuit(tour, budget, maintenant));
+  } finally {
+    // Même en cas d'arrêt en route : des notes ont pu être écrites.
+    await viderCacheIndexElo();
+  }
   return out;
 }
 

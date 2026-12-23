@@ -1,5 +1,6 @@
 import 'server-only';
 import { supabaseAdmin } from './server';
+import { viderCacheIndexElo } from './elo';
 import { invaliderToutesFantasy } from './fantasy';
 import { normaliserNom } from '@/lib/matching';
 import {
@@ -176,7 +177,7 @@ async function archiver(
  * Indispensable après un refresh : `tn_projections` a été calculé avec les
  * Elo précédents. Sans ça, les E[pts] affichés resteraient ceux d'avant la
  * mise à jour — un refresh sans effet visible. Chaque tour consulté sera
- * resimulé au premier affichage (quelques secondes).
+ * resimulé au premier affichage (moins d'une seconde).
  */
 async function invaliderToutesProjections(): Promise<void> {
   const sb = supabaseAdmin();
@@ -198,6 +199,8 @@ async function enregistrerRapports(
   try {
     const resumes: ResumeTour[] = [];
     for (const r of rapports) resumes.push(await ecrireRapport(r));
+    // L'index maison emprunte ses rangs à `ta_elo` : le relire aussi.
+    await viderCacheIndexElo();
     await invaliderToutesProjections();
     // Les espérances Fantasy sont dérivées des projections : les garder
     // afficherait des totaux calculés avec les Elo de la semaine précédente.

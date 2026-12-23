@@ -407,9 +407,10 @@ export default function PlanPicks({
                     )}
                   </div>
                 )}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-                  <span className="w-14 shrink-0 text-xs text-zinc-500">{NOM_SLOT(l.slot)}</span>
-                  <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-3 py-2">
+                  <span className="w-8 shrink-0 text-xs text-zinc-500 sm:w-14">{NOM_SLOT(l.slot)}</span>
+                  {/* Au téléphone, le nom garde la ligne avec ses points ; les boutons passent dessous. */}
+                  <div className="min-w-0 flex-1 basis-[calc(100%-8rem)] sm:basis-0">
                     {joueur ? (
                       <>
                         <span className="font-semibold">{joueur.nom}</span>
@@ -434,7 +435,7 @@ export default function PlanPicks({
                             <button
                               type="button"
                               onClick={() => choisir(l, l.planB!.joueur)}
-                              className="ml-1.5 font-medium text-accent underline underline-offset-2"
+                              className="relative ml-1.5 font-medium text-accent underline underline-offset-2 after:absolute after:-inset-3 after:content-['']"
                             >
                               le prendre
                             </button>

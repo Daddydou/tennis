@@ -124,7 +124,12 @@ export function parseExtract(raw: unknown): DrawExtract {
   const matchesRaw = (o.matches ?? []) as Record<string, unknown>[];
   const sourceUrl = String(o.source_url ?? o.sourceUrl ?? '');
 
-  const matches: Match[] = matchesRaw.map((m) => {
+  // Les qualifications partagent parfois la page du tableau principal (Tokyo
+  // 2026) : elles n'ont ni place dans l'arbre, ni picks. On ne garde que le
+  // tableau principal.
+  const duTableau = matchesRaw.filter((m) => !/qualif/i.test(`${m.round ?? ''} ${m.round_label ?? m.roundLabel ?? ''}`));
+
+  const matches: Match[] = duTableau.map((m) => {
     const players = (m.players ?? []) as Record<string, unknown>[];
     return {
       matchId: (m.match_id ?? m.matchId ?? null) as string | null,

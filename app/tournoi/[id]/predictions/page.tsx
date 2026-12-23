@@ -1,12 +1,11 @@
 import { redirigerSiMasters } from '../garde';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { after } from 'next/server';
 import AttenteCalcul from '../AttenteCalcul';
 import NoteCotesUtilisees from '../NoteCotesUtilisees';
 import TableauPronostique from './TableauPronostique';
 import { loadEngineData, tourCourantMatches } from '@/db/queries';
-import { computeAndStoreProjections, projectionsEnCache, ROUND_TITRE } from '@/db/projections';
+import { getProjections, ROUND_TITRE } from '@/db/projections';
 import { chargerBlendProduction } from '@/db/cotesBlend';
 import { estIndecis } from '@/lib/types';
 import { filtreSecondaire } from '@/app/ui';
@@ -101,26 +100,13 @@ export default async function PredictionsPage({
     );
   }
 
-  // NE BLOQUE JAMAIS sur un cache tn_projections froid (même correctif que
-  // Picks/Simulateur/Fantasy/Résultats, cf. db/reference.ts et mémoire
-  // perf-resultats-chargerreference) : `getProjections` relançait ICI une
-  // simulation Monte Carlo (20 000 tirages) dès que ce tour n'avait jamais
-  // été visité — mesuré à 30-52 s sur un tableau de 128, largement au-dessus
-  // du timeout d'une fonction Vercel. Un cache manquant est ignoré POUR CETTE
-  // REQUÊTE (aucun joueur affiché, signalé) et son calcul programmé en
-  // arrière-plan via `after()`.
-  const depuisCache = await projectionsEnCache(id, tourCourant);
-  const presence = depuisCache?.presence ?? {};
-  const projectionsEnCalcul = !depuisCache;
-  if (projectionsEnCalcul) {
-    after(async () => {
-      try {
-        await computeAndStoreProjections(engine, tourCourant);
-      } catch (e) {
-        console.error(`Projections en arrière-plan (${tourCourant}) :`, (e as Error).message);
-      }
-    });
-  }
+  // Lues en cache, ou simulées ici même au premier affichage du tour (≈ 0,5 s
+  // sur un tableau de 128). En cas d'échec, l'écran le dit et réessaie seul.
+  const projections = await getProjections(engine, tourCourant).catch((e: Error) => {
+    console.error(`Projections (${tourCourant}) :`, e.message);
+    return null;
+  });
+  const presence = projections?.presence ?? {};
 
   // Colonnes : tous les tours restants, puis le titre.
   const depuis = rounds.indexOf(tourCourant);
@@ -181,7 +167,7 @@ export default async function PredictionsPage({
         </p>
       </div>
 
-      {projectionsEnCalcul ? (
+      {!projections ? (
         <AttenteCalcul quoi={`des probabilités du tour ${tourCourant}`} />
       ) : lignes.length === 0 ? (
         <p className="text-sm text-zinc-500">
@@ -222,14 +208,14 @@ export default async function PredictionsPage({
                     return (
                       <td
                         key={r}
-                        className={`py-1.5 pr-3 text-right tabular-nums ${intensite(p)}`}
+                        className={`whitespace-nowrap py-1.5 pr-2 pl-1 text-right tabular-nums sm:pr-3 ${intensite(p)}`}
                       >
                         {pourcent(p)}
                       </td>
                     );
                   })}
                   <td
-                    className={`py-1.5 pr-3 text-right tabular-nums ${intensite(l.titre)}`}
+                    className={`whitespace-nowrap py-1.5 pr-2 pl-1 text-right tabular-nums sm:pr-3 ${intensite(l.titre)}`}
                   >
                     {pourcent(l.titre)}
                   </td>

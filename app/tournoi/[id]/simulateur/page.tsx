@@ -1,6 +1,5 @@
 import { redirigerSiMasters } from '../garde';
 import { notFound } from 'next/navigation';
-import { after } from 'next/server';
 import AttenteCalcul from '../AttenteCalcul';
 import PossibilitesBracket from './PossibilitesBracket';
 import SimulateurSections from './SimulateurSections';
@@ -23,7 +22,7 @@ import {
 } from '@/db/queries';
 import { supabaseAnon } from '@/db/anon';
 import { chargerDonneesPossibilites, type DonneesPossibilites } from '@/db/bracketPossibilites';
-import { computeAndStoreProjections, projectionsEnCache } from '@/db/projections';
+import { getProjections } from '@/db/projections';
 import { synchroniserPickSimuleDepuisReel } from '@/db/picksSimulesSync';
 import { cleDuel, type MatchReel } from '@/lib/bracketSim';
 import { STATUTS_DECIDES } from '@/lib/types';
@@ -129,17 +128,19 @@ export default async function SimulateurPage({
   // en direct, un simple chargement de cet écran suffit à rattraper
   // n'importe quel pick réel déjà posé. Sens toujours unique (réel ->
   // hypothétique) : on ne lit ici que `tousLesPicks`, jamais l'inverse.
-  for (const pk of tousLesPicks) {
+  const aRattraper = tousLesPicks.filter(
+    (pk) => picksSimulesInitiaux[pk.participant_id ?? 'moi']?.[cleSlot(pk.round, pk.half)] !== pk.player_id,
+  );
+  await Promise.all(aRattraper.map(async (pk) => {
     const stock = pk.participant_id ?? 'moi';
     const cle = cleSlot(pk.round, pk.half);
-    if (picksSimulesInitiaux[stock]?.[cle] === pk.player_id) continue;
     const r = await synchroniserPickSimuleDepuisReel(id, pk.round, pk.half, pk.player_id, pk.participant_id);
     if (r.ok) {
       (picksSimulesInitiaux[stock] ??= {})[cle] = pk.player_id;
     } else {
       console.error(`Rattrapage sync picks simulés (${pk.round}|${pk.half ?? ''}, ${stock}) :`, r.error);
     }
-  }
+  }));
 
   // Points déjà inscrits pour de vrai (tn_picks) : la même somme que
   // l'onglet Résultats/Picks (picks.reduce((s, p) => s + (p.points ?? 0), 0)),
@@ -163,33 +164,20 @@ export default async function SimulateurPage({
 
   const roundDepart = roundParDefaut ?? rounds[0];
 
-  // NE BLOQUE JAMAIS sur un cache tn_projections froid (même correctif que
-  // chargerReference, cf. db/reference.ts et mémoire
-  // perf-resultats-chargerreference) : `getProjections` relançait ICI une
-  // simulation Monte Carlo (20 000 tirages) dès que ce tour n'avait jamais
-  // été visité — mesuré à 30-47 s sur un tableau de 128 en cache froid,
-  // largement au-dessus du timeout d'une fonction Vercel (Gateway Timeout).
-  // Un cache manquant est ignoré POUR CETTE REQUÊTE (espérances vides,
-  // signalées) et son calcul programmé en arrière-plan via `after()`.
-  const depuisCache = await projectionsEnCache(id, roundDepart);
-  const esperances = depuisCache?.esperances ?? {};
-  const projectionsEnCalcul = !depuisCache;
-  if (projectionsEnCalcul) {
-    after(async () => {
-      try {
-        await computeAndStoreProjections(engine, roundDepart);
-      } catch (e) {
-        console.error(`Projections en arrière-plan (${roundDepart}) :`, (e as Error).message);
-      }
-    });
-  }
+  // Lues en cache, ou simulées ici même au premier affichage du tour (≈ 0,5 s
+  // sur un tableau de 128). Un échec ne prive que le Simulateur de picks.
+  const projections = await getProjections(engine, roundDepart).catch((e: Error) => {
+    console.error(`Projections (${roundDepart}) :`, e.message);
+    return null;
+  });
+  const esperances = projections?.esperances ?? {};
 
   return (
     <div className="space-y-5">
 
       {/* Seul le Simulateur de picks a besoin des points espérés : le jeu
-          Bracket reste utilisable pendant le calcul. */}
-      {projectionsEnCalcul && (
+          Bracket reste utilisable sans eux. */}
+      {!projections && (
         <AttenteCalcul quoi={`des points espérés du ${roundDepart} (Simulateur de picks)`} />
       )}
 
