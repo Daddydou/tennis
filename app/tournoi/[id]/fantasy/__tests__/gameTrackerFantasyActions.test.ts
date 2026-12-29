@@ -1,7 +1,15 @@
 /** Lecture de la Fantasy Game Tracker : session exigée, tournoi confirmé, nombre d'appels borné. */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ session: true, lister: vi.fn(), detail: vi.fn(), fantasy: vi.fn() }));
+const m = vi.hoisted(() => ({ session: true, cache: new Map<string, unknown>(), lister: vi.fn(), detail: vi.fn(), fantasy: vi.fn() }));
+// Cache de Next remplacé par une mémoire de test : même règle (clé = arguments), une erreur n'est pas gardée.
+vi.mock('next/cache', () => ({
+  unstable_cache: (f: (...a: unknown[]) => Promise<unknown>, cles: string[]) => async (...a: unknown[]) => {
+    const cle = JSON.stringify([cles, a]);
+    if (!m.cache.has(cle)) m.cache.set(cle, await f(...a));
+    return m.cache.get(cle);
+  },
+}));
 vi.mock('@/auth/garde', () => ({ sessionValide: async () => m.session }));
 vi.mock('@/db/anon', () => ({ supabaseAnon: () => ({}) }));
 vi.mock('@/db/queries', () => ({ loadEngineData: async () => ({ tournament: {}, players: {} }) }));
@@ -24,9 +32,13 @@ const detail = (id: string, tournoi: string) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   m.session = true;
+  m.cache.clear();
+  vi.useFakeTimers({ now: new Date('2026-10-26T10:00:00Z'), toFake: ['Date'] });
   m.lister.mockResolvedValue(['e1', 'e2', 'e3', 'e4', 'e5'].map(evt));
   m.fantasy.mockResolvedValue({ joueurs: {} });
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe('lireFantasyGT', () => {
   it('refuse sans session, sans rien appeler', async () => {
@@ -63,5 +75,22 @@ describe('lireFantasyGT', () => {
     m.detail.mockResolvedValue(detail('e1', 'gt1'));
     m.fantasy.mockRejectedValue(new Error('calcul'));
     expect(await lireFantasyGT(ID)).toMatchObject({ ok: true, vue: { id: 'e1' } });
+  });
+  it('copie de 15 minutes : reclics sans appel, puis vraie relecture', async () => {
+    m.detail.mockResolvedValue(detail('e1', 'gt1'));
+    await lireFantasyGT(ID);
+    vi.setSystemTime(new Date('2026-10-26T10:14:00Z'));
+    expect(await lireFantasyGT(ID)).toMatchObject({ luA: '2026-10-26T10:00:00.000Z' });
+    expect([m.lister.mock.calls.length, m.detail.mock.calls.length]).toEqual([1, 1]);
+    vi.setSystemTime(new Date('2026-10-26T10:15:00Z'));
+    expect(await lireFantasyGT(ID)).toMatchObject({ luA: '2026-10-26T10:15:00.000Z' });
+    expect([m.lister.mock.calls.length, m.detail.mock.calls.length]).toEqual([2, 2]);
+  });
+
+  it('une erreur n’est pas gardée en copie', async () => {
+    m.lister.mockRejectedValueOnce(new Error('panne'));
+    m.detail.mockResolvedValue(detail('e1', 'gt1'));
+    expect(await lireFantasyGT(ID)).toEqual({ ok: false, erreur: 'panne' });
+    expect(await lireFantasyGT(ID)).toMatchObject({ ok: true });
   });
 });
