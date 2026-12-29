@@ -100,6 +100,14 @@ L'API `https://bowling-tracker-phi.vercel.app/api/v1/tennis/picks` permet de lir
 - Lien tournoi interne <-> tournoi Game Tracker : le même que celui du pont de Thomas (tn_bracket_externe_tournois.tournament_id_interne), lu à l'envers. Aucune migration. Posé depuis /import/thomas, OU depuis le panneau Game Tracker (action `lierGameTracker`, sur choix explicite parmi les tournois de l'API picks de même circuit/année/tableau) : nécessaire pour un tournoi présent côté picks mais absent de l'API bracket de Thomas (cas de Lyon). Écritures en base : ce lien, et l'alignement ci-dessous (service role après sessionValide).
 - Tours verrouillés chez Game Tracker = LEUR jeu fait foi : chaque « Lire Game Tracker » (bouton manuel) recopie dans tn_picks les picks de Moi, Laki et Thomas (pseudo « moustiton ») pour tous les tours de `tours[]` sauf le tour ouvert (lib/gameTrackerAlignement.ts pur + db/gameTrackerAlignement.ts). Position -> joueur du premier tour, recoupée par le nom : un seul désaccord et rien n'est aligné. Un de nos picks d'un tour non aligné qui réutiliserait, dans le même stock, un joueur pris chez eux est retiré. Rappel de la règle : un joueur ne sert qu'une fois par tournoi ET PAR PARTICIPANT ; plusieurs participants peuvent prendre le même joueur.
 
+## Game Tracker : Fantasy tennis (lecture seule)
+
+Doc : docs/game-tracker-fantasy.md. Partie NBA de l'API volontairement ignorée.
+
+- Code : lib/gameTrackerFantasy.ts (pur), externe/gameTrackerFantasyClient.ts (GET seulement), db/gameTrackerFantasy.ts (lecture), app/tournoi/[id]/fantasy/gameTrackerFantasyActions.ts et PanneauFantasyGT.tsx.
+- Même clé que les picks (`GAMETRACKER_PICKS_KEY`), avec le droit `read:fantasy` ajouté par l'admin de Game Tracker.
+- Bouton manuel uniquement, rien n'est écrit en base, points affichés = les leurs (jamais recalculés). Notre modèle n'ajoute que ses espérances, sur les joueurs retrouvés à la même place ET sous le même nom.
+
 ## Vérifier la prod (point de contrôle /api/verif)
 
 GET /api/verif/<controle> permet de vérifier la prod SANS cookie de session ni AUTH_SECRET.

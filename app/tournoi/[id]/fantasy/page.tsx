@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import AttenteCalcul from '../AttenteCalcul';
 import NoteCotesUtilisees from '../NoteCotesUtilisees';
 import EquipeFantasy, { type MembreVue } from './EquipeFantasy';
+import PanneauFantasyGT from './PanneauFantasyGT';
 import { loadEngineData, surfacePourElo } from '@/db/queries';
 import {
   contexteFantasy,
@@ -134,6 +135,8 @@ export default async function FantasyPage({
           Et si… ajuster les probabilités d&apos;un tour
         </Link>
       )}
+
+      <PanneauFantasyGT tournamentId={id} />
 
       {/* Méthode sous la décision (DESIGN.md) : utile pour vérifier, jamais sur le chemin. */}
       <section className="space-y-2">
