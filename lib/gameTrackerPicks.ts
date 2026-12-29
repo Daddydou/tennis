@@ -602,10 +602,10 @@ export interface CandidatLienGT {
   suggere: boolean;
 }
 
-const sansAccents = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const sansAccents = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** « Lyon 2026 » -> « lyon ». */
-const villeDe = (name: string) =>
+export const villeDe = (name: string) =>
   sansAccents(name)
     .replace(/\b(19|20)\d{2}\b/g, '')
     .replace(/[^a-z]+/g, ' ')
