@@ -1,7 +1,7 @@
 import 'server-only';
 import { parseHTML } from 'linkedom';
 import { supabaseAdmin } from './server';
-import { construireMatchPayload, compterMatchsChanges, importerExtraitCoeur } from './importCoeur';
+import { construireMatchPayload, compterMatchsChanges, importerExtraitCoeur, type ClassementImport } from './importCoeur';
 import {
   calculerArret,
   echecsAutoRecents,
@@ -91,6 +91,7 @@ export async function importerPourSurveillance(
   brut: unknown,
   source: 'serveur' | 'navigateur',
   tournamentIdAnnonce: string | null,
+  classement?: ClassementImport | null,
 ): Promise<ResultatTournoi> {
   const debut = Date.now();
   const controle = controlerExtrait(brut);
@@ -127,7 +128,7 @@ export async function importerPourSurveillance(
     return { tournament_id: id, statut: 'inchange', matchs_total: controle.matchs, matchs_changes: 0 };
   }
 
-  const r = await importerExtraitCoeur(JSON.stringify(brut));
+  const r = await importerExtraitCoeur(JSON.stringify(brut), classement);
   if (!r.ok) {
     await echouer(id, source, r.error ?? 'Échec de l’import.', debut, r.avertissements);
     return { tournament_id: id, statut: 'erreur', detail: r.error, avertissements: r.avertissements };
@@ -391,7 +392,7 @@ async function passageApi(
     await comparerAvecBase(prep.brut, diagnostic, s.dernier_hash);
     return { tournament_id: id, statut: 'ignore', detail: 'À blanc : aucune écriture (1 requête API utilisée).', diagnostic };
   }
-  const r = await importerPourSurveillance(prep.brut, 'serveur', id);
+  const r = await importerPourSurveillance(prep.brut, 'serveur', id, prep.classement);
   if (r.statut === 'importe' || r.statut === 'inchange') {
     const suite = await ecrireApresImport(id, s.tour, prep, maintenant);
     r.avertissements = [...prep.avertissements, ...(r.avertissements ?? []), ...suite];

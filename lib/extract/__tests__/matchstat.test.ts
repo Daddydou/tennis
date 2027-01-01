@@ -189,6 +189,16 @@ describe('apparierNomComplet', () => {
   it('homonymes : rien n’est fusionné', () => {
     expect(apparierNomComplet(base, 'Xiyu Wang', 'CHN').statut).toBe('ambigu');
   });
+  it('codes pays ISO du site WTA et CIO de l’API : même pays ; ancienne nationalité russe tolérée', () => {
+    const wta = [
+      { id: '329505', name: 'A. Ruzic', country: 'HRV' },
+      { id: '310926', name: 'L. Siegemund', country: 'DEU' },
+      { id: '325601', name: 'A. Potapova', country: 'AUT' },
+    ];
+    expect(apparierNomComplet(wta, 'Antonia Ruzic', 'CRO')).toEqual({ statut: 'trouve', id: '329505' });
+    expect(apparierNomComplet(wta, 'Laura Siegemund', 'GER')).toEqual({ statut: 'trouve', id: '310926' });
+    expect(apparierNomComplet(wta, 'Anastasia Potapova', 'RUS')).toEqual({ statut: 'trouve', id: '325601' });
+  });
   it('pays contradictoire ou inconnu en base : absent', () => {
     expect(apparierNomComplet(base, 'Ann Li', 'CHN')).toEqual({ statut: 'absent' });
     expect(apparierNomComplet(base, 'Clement Chidekh', 'FRA')).toEqual({ statut: 'absent' });

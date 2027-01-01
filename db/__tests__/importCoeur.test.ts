@@ -66,6 +66,8 @@ const html = readFileSync(
   fileURLToPath(new URL('../../lib/extract/__tests__/fixtures/wta-wuhan-2026.html', import.meta.url)),
   'utf8',
 );
+// L'adresse de Wuhan ne porte pas d'année : l'extraction prend celle du jour. Horloge fixée à 2026.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-22T12:00:00Z') });
 const extrait = extractWta(new JSDOM(html, { url: URL_WUHAN }).window.document, URL_WUHAN)!;
 
 beforeEach(() => {
@@ -104,6 +106,18 @@ describe('importerExtraitCoeur — import de Wuhan 2026', () => {
     const joueurs = journal.find((o) => o.table === 'tn_players' && o.op === 'upsert')!;
     expect(joueurs.opts).toEqual({ onConflict: 'id' });
     expect((joueurs.payload as unknown[]).length).toBe(r.resume!.joueurs);
+  });
+
+  it('classement fourni : rang et date écrits, null pour une joueuse non classée ; absent : rang intouché', async () => {
+    await importerExtraitCoeur(JSON.stringify(extrait), { date: '2026-12-28', rangs: { '320760': 3 } });
+    const lignes = journal.find((o) => o.table === 'tn_players' && o.op === 'upsert')!.payload as Record<string, unknown>[];
+    expect(lignes.find((l) => l.id === '320760')).toMatchObject({ rank: 3, rank_updated_at: '2026-12-28' });
+    expect(lignes.find((l) => l.id !== '320760')).toMatchObject({ rank: null, rank_updated_at: '2026-12-28' });
+
+    journal = [];
+    await importerExtraitCoeur(JSON.stringify(extrait));
+    const sans = journal.find((o) => o.table === 'tn_players' && o.op === 'upsert')!.payload as Record<string, unknown>[];
+    expect(sans[0]).not.toHaveProperty('rank');
   });
 
   it('rejets identiques à l’import manuel', async () => {

@@ -48,15 +48,17 @@ export const GROUPES: Groupe[] = [
           'Ouvrir le menu (les deux traits en haut à gauche), section `Outils`, puis `Importer` et regarder la section `Tournois de la semaine`.',
           'Appuyer sur `Importer le tableau` en face du tournoi (1 requête API).',
           'Le tournoi est alors surveillé : l’app le remet à jour toute seule toutes les 6 h jusqu’à la finale.',
+          'Lire le message de fin : `Classement ATP du ... : n joueur(s) classé(s)` confirme que le classement officiel de la semaine a été lu (il décide des paliers de la Fantasy).',
           'Vérifier dans le menu, section `Tournois`, que le tableau s’affiche et que les cotes sont là.',
         ],
         attention: [
+          'Message `Classement ... non lu` : le tableau est bon, mais les paliers de la Fantasy restent sur l’ancien classement. L’équipe n’est pas figée ; la mise à jour suivante réessaie.',
           'Quota de l’API : 50 requêtes par jour, partagées avec l’Elo maison. Éviter de multiplier `Mettre à jour maintenant`.',
           'Un tournoi déjà importé avec le bookmarklet n’est pas réimporté depuis l’API (volontaire).',
           'Masters (Finals) : `Importer le tableau` et `Mettre à jour maintenant` mettent à jour les résultats du Masters (poules, demies, finale). Si une joueuse a été remplacée avant le tournoi, la remplaçante est détectée et mise à sa place automatiquement (message « Remplaçante prise en compte »). En cas de doute, rien n’est écrit et un message explique pourquoi. Un Masters cr\u00e9\u00e9 depuis Game Tracker (identifiant gt:) est retrouv\u00e9 par sa surveillance (m\u00eame circuit, m\u00eame nom d\u2019API, m\u00eame ann\u00e9e) : \u00ab aucun match dans cette extraction \u00bb ne doit plus appara\u00eetre pour lui.',
         ],
         doc: 'docs/import-auto.md',
-        maj: '2026-11-15',
+        maj: '2027-01-01',
       },
       {
         id: 'poser-picks',
@@ -292,10 +294,10 @@ export const GROUPES: Groupe[] = [
         ],
         attention: [
           'Tennis Abstract refuse les requêtes serveur (403) : c’est toujours le navigateur qui lit.',
-          'Avec la source `maison` (actuelle), ce geste n’est pas nécessaire au quotidien : l’Elo maison se met à jour tout seul.',
+          'Avec la source `maison` (actuelle), ce geste n’est pas nécessaire : l’Elo maison se met à jour tout seul, et le classement (paliers de la Fantasy) est relu à chaque import depuis l’API.',
         ],
         doc: 'README.md (écran `/import/elo`)',
-        maj: '2026-11-15',
+        maj: '2027-01-01',
       },
       {
         id: 'elo-maison',
