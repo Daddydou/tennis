@@ -2,7 +2,6 @@ import 'server-only';
 import { supabaseAdmin } from './server';
 import { cleApi } from './importApi';
 import { viderCacheIndexElo } from './elo';
-import { HOTE_API } from '@/lib/extract/matchstat';
 import {
   colonnesApp,
   lireScoreTexte,
@@ -16,7 +15,7 @@ import {
 } from '@/lib/eloMaison';
 import { estTournoiNextGen } from '@/lib/formatMatch';
 import { normaliserNom } from '@/lib/matching';
-import { quotaApi } from '@/externe/tennisApiClient';
+import { estLimiteDebit, quotaApi, requeteApi } from '@/externe/tennisApiClient';
 import {
   dernierJourComplet,
   jourIso,
@@ -111,16 +110,13 @@ async function lireJour(tour: 'atp' | 'wta', jour: string, budget: Budget, retar
       return null;
     }
     budget.reste--;
-    const res = await fetch(`https://${HOTE_API}/tennis/v2/${tour}/results/${jour}?pageSize=500&pageNo=${page}`, {
-      headers: { 'X-RapidAPI-Key': cleApi(), 'X-RapidAPI-Host': HOTE_API },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(20000),
-    });
+    const res = await requeteApi(cleApi(), `/tennis/v2/${tour}/results/${jour}?pageSize=500&pageNo=${page}`, { cache: 'no-store' });
     const restant = Number(res.headers.get('x-ratelimit-requests-remaining') ?? NaN);
     if (Number.isFinite(restant)) quotaApi.restant = restant;
     // 429 : quota du jour atteint. Ce n'est pas une panne : l'Elo reprend au prochain passage.
     if (res.status === 429) {
-      quotaApi.restant = 0;
+      // Limite par seconde (déjà réessayée) : le quota du jour, lui, n'est pas vide.
+      if (!estLimiteDebit(res.status, await res.text().catch(() => ''))) quotaApi.restant = 0;
       budget.limite = true;
       return null;
     }

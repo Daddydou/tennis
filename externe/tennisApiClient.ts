@@ -11,6 +11,10 @@
  * C'est pourquoi le calendrier est mis en cache par l'appelant et la mise à
  * jour automatique espacée (lib/importAutoRegles.ts).
  *
+ * DÉBIT. Le même plan limite aussi les requêtes PAR SECONDE, et répond 429 là
+ * encore : `requeteApi` attend alors un peu et recommence, sans conclure que
+ * le quota du jour est vide.
+ *
  * Sans Next ni Supabase : `init` laisse l'appelant ajouter ses options de
  * cache (`next: { revalidate }`).
  */
@@ -43,15 +47,37 @@ export interface ReponseApi<T> {
  */
 export const quotaApi: { restant: number | null } = { restant: null };
 
-async function appeler<T>(cle: string, chemin: string, init?: RequestInit & { next?: unknown }): Promise<ReponseApi<T>> {
-  if (!cle) throw new ErreurApiTennis('RAPIDAPI_KEY absente : la clé se configure dans Vercel et .env.local.', null);
-  let res: Response;
-  try {
-    res = await fetch(`https://${HOTE_API}${chemin}`, {
+/** Attentes avant chaque nouvel essai quand la limite PAR SECONDE est dépassée. */
+const ATTENTES_DEBIT_MS = [1_100, 2_200, 3_300];
+
+/** Vrai si un 429 vient de la limite par seconde (le quota du jour, lui, n'est pas en cause). */
+export function estLimiteDebit(statut: number, corps: string): boolean {
+  return statut === 429 && /per second/i.test(corps);
+}
+
+/**
+ * GET vers l'API, avec nouvel essai si (et seulement si) la limite par seconde est dépassée.
+ * Un 429 de quota du jour est rendu tel quel, sans insister. Le corps reste lisible par l'appelant.
+ */
+export async function requeteApi(cle: string, chemin: string, init?: RequestInit & { next?: unknown }): Promise<Response> {
+  for (let essai = 0; ; essai++) {
+    const res = await fetch(`https://${HOTE_API}${chemin}`, {
       ...init,
       headers: { 'X-RapidAPI-Key': cle, 'X-RapidAPI-Host': HOTE_API },
       signal: AbortSignal.timeout(DELAI_MS),
     });
+    const attente = ATTENTES_DEBIT_MS[essai];
+    if (res.status !== 429 || attente === undefined) return res;
+    if (!estLimiteDebit(res.status, await res.clone().text().catch(() => ''))) return res;
+    await new Promise((ok) => setTimeout(ok, attente));
+  }
+}
+
+async function appeler<T>(cle: string, chemin: string, init?: RequestInit & { next?: unknown }): Promise<ReponseApi<T>> {
+  if (!cle) throw new ErreurApiTennis('RAPIDAPI_KEY absente : la clé se configure dans Vercel et .env.local.', null);
+  let res: Response;
+  try {
+    res = await requeteApi(cle, chemin, init);
   } catch (e) {
     throw new ErreurApiTennis(`API tennis injoignable : ${(e as Error).message}`, null);
   }
@@ -60,8 +86,9 @@ async function appeler<T>(cle: string, chemin: string, init?: RequestInit & { ne
   if (quotaRestant !== null) quotaApi.restant = quotaRestant;
   if (!res.ok) {
     const corps = (await res.text().catch(() => '')).slice(0, 200);
-    const raison =
-      res.status === 429
+    const raison = estLimiteDebit(res.status, corps)
+      ? 'trop de requêtes à la fois — réessayer dans quelques secondes'
+      : res.status === 429
         ? 'quota du jour atteint (50 requêtes) — réessayer demain'
         : res.status === 401 || res.status === 403
           ? 'clé refusée ou route hors abonnement'
