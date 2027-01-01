@@ -14,6 +14,8 @@ L'import des tableaux et l'Elo maison quotidien partagent **50 requêtes par fen
 
 Garde-fous déjà en place : l'Elo laisse une **réserve de 8 requêtes** aux tableaux (1 seulement s'il a plus de 2 jours de retard) et s'arrête au premier 429 ; il reprend au passage suivant.
 
+Le plan limite aussi le nombre de requêtes **par seconde** (429 avec « rate limit per second »). Ce n'est pas le quota du jour : `requeteApi` (`externe/tennisApiClient.ts`) attend 1 à 3 secondes et recommence toute seule. Cas typique : début janvier, quatre calendriers sont lus d'affilée (deux circuits, deux années).
+
 ## Mesure du 29/10/2026
 
 - 2 tournois en mode `api` en cours (Bâle, Vienne) → 8 requêtes de tableaux par jour, plus ≈ 2 pour l'Elo.

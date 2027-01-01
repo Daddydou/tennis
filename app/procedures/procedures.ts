@@ -54,6 +54,7 @@ export const GROUPES: Groupe[] = [
         attention: [
           'Message `Classement ... non lu` : le tableau est bon, mais les paliers de la Fantasy restent sur l’ancien classement. L’équipe n’est pas figée ; la mise à jour suivante réessaie.',
           'Quota de l’API : 50 requêtes par jour, partagées avec l’Elo maison. Éviter de multiplier `Mettre à jour maintenant`.',
+          'Message `trop de requêtes à la fois` : ce n’est pas le quota du jour. L’app a déjà réessayé seule ; recharger la page après quelques secondes.',
           'Un tournoi déjà importé avec le bookmarklet n’est pas réimporté depuis l’API (volontaire).',
           'Masters (Finals) : `Importer le tableau` et `Mettre à jour maintenant` mettent à jour les résultats du Masters (poules, demies, finale). Si une joueuse a été remplacée avant le tournoi, la remplaçante est détectée et mise à sa place automatiquement (message « Remplaçante prise en compte »). En cas de doute, rien n’est écrit et un message explique pourquoi. Un Masters cr\u00e9\u00e9 depuis Game Tracker (identifiant gt:) est retrouv\u00e9 par sa surveillance (m\u00eame circuit, m\u00eame nom d\u2019API, m\u00eame ann\u00e9e) : \u00ab aucun match dans cette extraction \u00bb ne doit plus appara\u00eetre pour lui.',
         ],
