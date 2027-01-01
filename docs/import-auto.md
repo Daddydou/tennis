@@ -28,6 +28,14 @@ ID et son nom de la base (donc son Elo Tennis Abstract) ; un inconnu est créé
 avec un ID préfixé `ms`. Deux noms ambigus (les deux « X. Wang ») ne sont
 jamais fusionnés : leur correspondance est déclarée dans la migration 0027.
 
+**Classement.** À chaque import ou mise à jour depuis l'API, le classement
+officiel (500 premiers, `ranking/singles`) est lu une fois par jour et par
+circuit, puis écrit dans `tn_players.rank` pour les joueurs du tableau : c'est
+lui qui décide des paliers de la Fantasy. Il passe par l'identifiant de l'API,
+donc sans homonyme. S'il ne peut pas être lu, l'import continue, le dit, et
+l'équipe Fantasy n'est pas figée tant que le classement manque
+(`lib/classementApi.ts`, `db/importApi.ts`).
+
 **Quota.** Plan Basic : **50 requêtes par jour**, plafond strict. Une
 importation ou mise à jour = 1 requête ; le calendrier = 2 requêtes par jour
 (cache Next de 24 h). Avec 6 tournois surveillés : 6 × 4 + 2 ≈ 26 par jour.

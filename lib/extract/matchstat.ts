@@ -35,6 +35,7 @@
 
 import type { ExtraitBrut, JoueurBrut, MatchBrut, SetBrut } from './types';
 import { normaliserNom } from '../matching';
+import { normPays } from '../eloMaisonIdentites';
 import { cleCalendrier } from '../calendrier';
 import type { Tour } from '../types';
 
@@ -442,6 +443,16 @@ export function variantesNom(complet: string): string[] {
   return [...out];
 }
 
+/**
+ * Deux pays qui ne se contredisent pas : l'un est inconnu, ou c'est le même (codes ISO et CIO
+ * confondus : « HRV » = « CRO »). La Russie ne contredit rien : plusieurs joueuses ont changé de
+ * nationalité et l'API garde l'ancienne (A. Potapova, AUT sur le site WTA, RUS dans l'API).
+ */
+function memePays(a: string | null | undefined, b: string | null | undefined): boolean {
+  const [x, y] = [normPays(a), normPays(b)];
+  return !x || !y || x === y || x === 'RUS' || y === 'RUS';
+}
+
 export type Appariement =
   | { statut: 'trouve'; id: string }
   | { statut: 'ambigu'; candidats: string[] }
@@ -465,8 +476,7 @@ export function apparierNomComplet(
     if (!cle) continue;
     (index.get(cle) ?? index.set(cle, []).get(cle)!).push(e);
   }
-  const paysCompatible = (e: { country?: string | null }) =>
-    !pays || !e.country || e.country.toUpperCase() === pays.toUpperCase();
+  const paysCompatible = (e: { country?: string | null }) => memePays(e.country, pays);
 
   const exacts = (index.get(normaliserNom(complet)) ?? []).filter(paysCompatible);
   if (exacts.length === 1) return { statut: 'trouve', id: exacts[0].id };

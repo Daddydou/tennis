@@ -1,8 +1,8 @@
 /**
  * CLIENT HTTP — API Tennis (Matchstat, abonnement RapidAPI).
  *
- * GET seulement, deux routes : le calendrier des tournois de la semaine et le
- * tableau d'un tournoi. La clé (RAPIDAPI_KEY) est passée par l'appelant, lue
+ * GET seulement, trois routes : le calendrier des tournois, le tableau d'un
+ * tournoi et le classement officiel en simple. La clé (RAPIDAPI_KEY) est passée par l'appelant, lue
  * dans l'environnement côté serveur ; elle n'apparaît jamais dans une erreur,
  * un journal ni une réponse.
  *
@@ -93,4 +93,9 @@ export function tableauTournoi(cle: string, type: 'atp' | 'wta', nom: string, an
     `/tennis/v2/tournament/${type}/${encodeURIComponent(nom)}/${annee}/draws?fullBracket=true`,
     { cache: 'no-store' },
   );
+}
+
+/** Classement officiel en simple, 500 premiers (1 requête ; 500 = maximum de l'API par page). */
+export function classementSimple(cle: string, type: 'atp' | 'wta') {
+  return appeler<unknown>(cle, `/tennis/v2/${type}/ranking/singles?pageSize=500&pageNo=1`, { cache: 'no-store' });
 }

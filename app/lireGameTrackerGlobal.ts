@@ -30,7 +30,7 @@ export async function lireTousGameTracker(): Promise<{ ok: true; lignes: LigneLe
 
     const lignes: LigneLecture[] = [];
     for (const t of cibles) {
-      const base = { tournoiId: t.id, nom: `${t.name} ${t.year}` };
+      const base = { tournoiId: t.id, nom: `${t.name} · ${t.tour}` };
       if (estMasters(t.rounds)) {
         lignes.push({ ...base, statut: 'masters', detail: 'Masters : à lire depuis son propre écran.', attention: false });
         continue;

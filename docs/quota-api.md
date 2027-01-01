@@ -7,6 +7,7 @@ L'import des tableaux et l'Elo maison quotidien partagent **50 requêtes par fen
 | Poste | Consommation | Où |
 |---|---|---|
 | Tableaux en mode `api` | 1 requête par tournoi et par passage ; un passage toutes les 5,5 h, le cron tourne toutes les 6 h → **4 par jour et par tournoi** | `lib/importAutoRegles.ts`, `db/importAutoFlux.ts` |
+| Classement officiel | 1 par jour et par circuit, seulement si un tableau est importé ou mis à jour | `db/importApi.ts` |
 | Elo maison quotidien | ≈ 2 par jour (1 jour de résultats × ATP + WTA) ; jusqu'à 6 par passage en rattrapage | `db/eloMaison.ts`, `lib/eloMaisonSuivi.ts` |
 | Bouton « Importer » (manuel) | 1 par clic | `app/import/` |
 | Tournois en mode `serveur` (page WTA) | 0 (ne passe pas par l'API) | |

@@ -29,6 +29,7 @@ import {
   enregistrerHistorique,
   equipeEvaluee,
   invaliderFantasy,
+  lireEquipeStockee,
 } from '@/db/fantasy';
 import {
   parseExtract,
@@ -117,7 +118,22 @@ export function construireMatchPayload(extract: DrawExtract, tournamentId: strin
   });
 }
 
-export async function importerExtraitCoeur(jsonText: string): Promise<ImportResult> {
+/** Classement officiel des joueurs du tableau, connu seulement des imports depuis l'API tennis. */
+export interface ClassementImport {
+  /** Date de publication (AAAA-MM-JJ). */
+  date: string;
+  /** ID du joueur dans l'extraction → rang. Un joueur absent est hors des 500 premiers. */
+  rangs: Record<string, number>;
+}
+
+/**
+ * `classement` : absent = l'import n'en fournit pas (collage) ; `null` = il aurait dû en fournir un,
+ * mais la lecture a échoué. Dans ce cas l'équipe Fantasy n'est pas figée sur d'anciens rangs.
+ */
+export async function importerExtraitCoeur(
+  jsonText: string,
+  classement?: ClassementImport | null,
+): Promise<ImportResult> {
   // 1. Parse JSON brut
   let raw: unknown;
   try {
@@ -298,13 +314,17 @@ export async function importerExtraitCoeur(jsonText: string): Promise<ImportResu
     }
   }
 
-  // 4. Joueurs (upsert sur id) — identité uniquement : on ne touche ni au rang
-  //    ni aux colonnes Elo, renseignées par ailleurs avec des Elo réels.
+  // 4. Joueurs (upsert sur id) — identité, et classement officiel quand l'import
+  //    le fournit (paliers de la Fantasy). Jamais les colonnes Elo, renseignées
+  //    par ailleurs avec des Elo réels.
+  const rangs = { ...classement?.rangs };
+  for (const r of reconciliations) rangs[r.idExistant] ??= rangs[r.idExtrait];
   const playerPayload = Object.values(players).map((p) => ({
     id: p.id,
     tour: p.tour,
     name: p.name,
     country: p.country,
+    ...(classement ? { rank: rangs[p.id] ?? null, rank_updated_at: classement.date } : {}),
   }));
   if (playerPayload.length) {
     const { error } = await sb
@@ -401,8 +421,12 @@ export async function importerExtraitCoeur(jsonText: string): Promise<ImportResu
       // 7 bis. Couple prédit / réalisé. L'import est le moment où les résultats
       //        arrivent : c'est donc là que le score de l'équipe figée bouge.
       //        On enregistre, sans rien ajuster (cf. db/fantasy.ts).
-      const hist = await enregistrerHistorique(engine, equipeEvaluee(engine, fantasy));
-      if (!hist.ok) avertissements.push(`Historique Fantasy : ${hist.error}`);
+      //        Sans classement à jour, on ne fige pas une première équipe : ses
+      //        paliers seraient faux pour tout le tournoi.
+      if (classement !== null || (await lireEquipeStockee(tournamentId))) {
+        const hist = await enregistrerHistorique(engine, equipeEvaluee(engine, fantasy));
+        if (!hist.ok) avertissements.push(`Historique Fantasy : ${hist.error}`);
+      }
     }
   } catch (e) {
     // La simulation ne doit pas faire échouer l'import lui-même.

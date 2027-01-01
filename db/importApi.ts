@@ -1,8 +1,9 @@
 import 'server-only';
 import { supabaseAdmin } from './server';
-import { importerExtraitCoeur, type ImportResult } from './importCoeur';
+import { importerExtraitCoeur, type ClassementImport, type ImportResult } from './importCoeur';
 import { noterImportManuel } from './importAuto';
-import { calendrierAnnee, tableauTournoi } from '@/externe/tennisApiClient';
+import { calendrierAnnee, classementSimple, tableauTournoi } from '@/externe/tennisApiClient';
+import { lireClassementApi, type ClassementApi } from '@/lib/classementApi';
 import {
   convertirTableauApi,
   estCircuitPrincipal,
@@ -82,7 +83,8 @@ export async function tournoisImportables(maintenant = new Date()): Promise<Tour
   const fin = new Date(maintenant.getTime() + 9 * JOUR).toISOString().slice(0, 10);
   const annees = [...new Set([Number(debut.slice(0, 4)), Number(fin.slice(0, 4))])];
 
-  const lus: TournoiImportable[] = [];
+  // Par identifiant : un tournoi à cheval sur deux années peut figurer dans les deux calendriers.
+  const parId = new Map<string, TournoiImportable>();
   for (const type of ['atp', 'wta'] as const) {
     for (const annee of annees) {
       const { donnees } = await calendrierAnnee(cleApi(), type, annee, {
@@ -93,12 +95,13 @@ export async function tournoisImportables(maintenant = new Date()): Promise<Tour
         const date = String(t.startDate ?? t.date ?? '').slice(0, 10);
         if (!date || date < debut || date > fin) continue;
         if (!estCircuitPrincipal({ ...t, tour: type })) continue;
-        lus.push({
+        parId.set(`${type}-${t.id}`, {
           seasonId: t.id,
           nom: t.name,
           type,
           tour: type === 'wta' ? 'WTA' : 'ATP',
-          annee: Number(date.slice(0, 4)),
+          // L'année de la SAISON, pas celle du premier match : Brisbane peut commencer fin décembre.
+          annee,
           startDate: date,
           surface: t.court?.name ?? null,
           categorie: (t as { tier?: string }).tier ?? null,
@@ -107,6 +110,7 @@ export async function tournoisImportables(maintenant = new Date()): Promise<Tour
       }
     }
   }
+  const lus = [...parId.values()];
   if (lus.length === 0) return [];
 
   const sb = supabaseAdmin();
@@ -171,6 +175,20 @@ interface Preparation {
   avertissements: string[];
   /** ID de la source (sans préfixe) → ID retenu, pour mémoriser la correspondance après import. */
   correspondances: { sourceId: string; playerId: string; nomSource: string }[];
+  /** Classement officiel par ID retenu ; null si sa lecture a échoué. */
+  classement: ClassementImport | null;
+}
+
+/**
+ * Classement officiel du circuit, lu une fois par JOUR (1 requête) et gardé par le cache de Next.
+ * Le jour fait partie de la clé : après des semaines sans tournoi, une simple durée de vie
+ * resservirait d'abord l'ancien classement, et l'équipe Fantasy serait figée dessus.
+ */
+async function classementDuJour(type: 'atp' | 'wta', jour: string): Promise<ClassementApi> {
+  const lire = async (circuit: 'atp' | 'wta') => lireClassementApi((await classementSimple(cleApi(), circuit)).donnees);
+  if (!process.env.NEXT_RUNTIME || process.env.NODE_ENV === 'test') return lire(type);
+  const { unstable_cache } = await import('next/cache');
+  return unstable_cache(lire, ['classement-api-v1', jour], { revalidate: CACHE_CALENDRIER_S })(type);
 }
 
 /** Lit le tableau dans l'API et le prépare pour l'import (aucune écriture). */
@@ -211,7 +229,18 @@ export async function preparerDepuisApi(p: ParametresApi): Promise<Preparation> 
   }
 
   const r = reidentifier(conv, (joueurs ?? []) as { id: string; name: string; country: string | null }[], memoire, enBase);
-  return { brut: r.extrait, cotes: r.cotes, avertissements: r.avertissements, correspondances: r.correspondances };
+
+  let classement: ClassementImport | null = null;
+  try {
+    const c = await classementDuJour(p.type, new Date().toISOString().slice(0, 10));
+    const rangs: Record<string, number> = {};
+    for (const { sourceId, playerId } of r.correspondances) if (c.rangs[sourceId]) rangs[playerId] = c.rangs[sourceId];
+    classement = { date: c.date, rangs };
+    r.avertissements.push(`Classement ${tour} du ${c.date} : ${Object.keys(rangs).length} joueur(s) classé(s) sur ${r.correspondances.length}.`);
+  } catch (e) {
+    r.avertissements.push(`Classement ${tour} non lu (${(e as Error).message}) : paliers de la Fantasy sur l’ancien classement, équipe pas encore figée.`);
+  }
+  return { brut: r.extrait, cotes: r.cotes, avertissements: r.avertissements, correspondances: r.correspondances, classement };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -231,6 +260,7 @@ export async function ecrireApresImport(
 ): Promise<string[]> {
   const sb = supabaseAdmin();
   const av: string[] = [];
+  let cotes = prep.cotes;
 
   try {
     const ids = [...new Set(prep.correspondances.map((c) => c.playerId))];
@@ -239,6 +269,9 @@ export async function ecrireApresImport(
       : { data: [], error: null };
     if (error) throw new Error(error.message);
     const ok = new Set((presents ?? []).map((p) => p.id as string));
+    // Un joueur réconcilié par l'import n'existe pas sous son ID de la source : sa cote serait
+    // refusée par la base, et avec elle toutes celles du tournoi. On écarte ce seul match.
+    cotes = cotes.filter((c) => ok.has(c.playerAId) && ok.has(c.playerBId));
     const lignes = prep.correspondances
       .filter((c) => ok.has(c.playerId))
       .map((c) => ({ source: SOURCE, tour, source_id: c.sourceId, player_id: c.playerId, nom_source: c.nomSource }));
@@ -251,7 +284,7 @@ export async function ecrireApresImport(
   }
 
   try {
-    const n = await archiverCotes(tournamentId, prep.cotes, maintenant);
+    const n = await archiverCotes(tournamentId, cotes, maintenant);
     if (n > 0) av.push(`Cotes : ${n} match(s) à venir capturé(s) ou mis à jour.`);
   } catch (e) {
     av.push(`Cotes non archivées : ${(e as Error).message}`);
@@ -373,7 +406,7 @@ export async function importerDepuisApi(p: ParametresApi): Promise<ImportResult>
   }
 
   const json = JSON.stringify(prep.brut);
-  const r = await importerExtraitCoeur(json);
+  const r = await importerExtraitCoeur(json, prep.classement);
   r.avertissements.unshift(...prep.avertissements);
   const suivi = await noterImportManuel(json, r, Date.now() - debut);
   if (suivi) r.avertissements.push(suivi);

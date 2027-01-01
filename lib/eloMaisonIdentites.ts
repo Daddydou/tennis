@@ -28,8 +28,16 @@
  */
 export const ELO_DEFAUT_MAISON = { atp: 2000, wta: 2100 } as const;
 
-/** Codes pays écrits différemment par l'archive (IOC) et l'API pour un même pays. */
-const ALIAS_PAYS: Record<string, string> = { LBN: 'LIB', TWN: 'TPE', DEU: 'GER', HOL: 'NED' };
+/**
+ * Codes pays écrits différemment selon la source pour un même pays : le site WTA donne les codes
+ * ISO (« DEU », « HRV »), l'archive et l'API ceux du CIO (« GER », « CRO »).
+ */
+const ALIAS_PAYS: Record<string, string> = {
+  ARE: 'UAE', BGR: 'BUL', CHE: 'SUI', CHL: 'CHI', CRI: 'CRC', DEU: 'GER', DNK: 'DEN', DZA: 'ALG', GRC: 'GRE',
+  GTM: 'GUA', HOL: 'NED', HRV: 'CRO', IDN: 'INA', IRN: 'IRI', KWT: 'KUW', LBN: 'LIB', LVA: 'LAT', MCO: 'MON',
+  MYS: 'MAS', NGA: 'NGR', NLD: 'NED', PHL: 'PHI', PRI: 'PUR', PRT: 'POR', PRY: 'PAR', SAU: 'KSA', SLV: 'ESA',
+  SVN: 'SLO', TWN: 'TPE', URY: 'URU', VNM: 'VIE', ZAF: 'RSA', ZWE: 'ZIM',
+};
 export const normPays = (p: string | null | undefined): string => (p ? (ALIAS_PAYS[p.toUpperCase()] ?? p.toUpperCase()) : '');
 
 /** Ce que la résolution lit d'une ligne candidate. */
