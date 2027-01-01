@@ -217,9 +217,9 @@ export const GROUPES: Groupe[] = [
         ],
         attention: [
           'Le Fantasy et les picks sont deux jeux séparés, sans effet l’un sur l’autre.',
-          'Fantasy Game Tracker : lecture seule, l’équipe se compose chez Game Tracker. Les points affichés sont les leurs. Les choix des autres restent cachés jusqu’au premier match de chaque tournoi.',
+          'Fantasy Game Tracker : lecture seule, l’équipe se compose chez Game Tracker. Les points affichés sont les leurs. Une lecture sert 15 minutes : recliquer avant ne change rien (l’heure est affichée). Les choix des autres restent cachés jusqu’au premier match de chaque tournoi.',
           'Si le tournoi n’est pas retrouvé tout seul, choisir l’événement dans la liste.',
-          'Message « ta clé n’a pas encore le droit de lire la Fantasy » : demander à l’admin de Game Tracker d’ajouter le droit `read:fantasy` à la clé existante (`GAMETRACKER_PICKS_KEY`). Aucune nouvelle variable à créer.',
+          'Message « ta clé n’a pas le droit de lire la Fantasy » : l’app utilise une autre clé que « App de Daddy », qui porte le droit `read:fantasy`. Vérifier `GAMETRACKER_PICKS_KEY` dans Vercel.',
           'L’historique `Fantasy` se remplit à chaque import ; `Reprendre les tournois déjà en base` rattrape les anciens (à recliquer tant qu’il en reste).',
         ],
         doc: 'README.md (écrans), docs/game-tracker-fantasy.md',

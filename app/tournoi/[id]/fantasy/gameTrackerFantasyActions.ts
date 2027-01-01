@@ -5,20 +5,19 @@ import { supabaseAnon } from '@/db/anon';
 import { getFantasy } from '@/db/fantasy';
 import { chargerInterneFantasy } from '@/db/gameTrackerFantasy';
 import { loadEngineData } from '@/db/queries';
-import { detailEvenementFantasy, listerEvenementsFantasy } from '@/externe/gameTrackerFantasyClient';
 import {
   evenementsProbables,
   trouverNotreTournoi,
   vueFantasyGT,
-  type DetailFantasyGT,
   type VueFantasyGT,
 } from '@/lib/gameTrackerFantasy';
+import { detailEnCopie, evenementsEnCopie } from './copieFantasyGT';
 
 /**
  * Lit la Fantasy TENNIS de Game Tracker pour l'écran Fantasy d'un tournoi.
  * GET seulement chez eux, aucune écriture de nos picks ni de nos résultats.
  * Toujours déclenchée par un bouton, jamais à l'affichage de la page (la doc
- * de l'API le demande).
+ * de l'API le demande), et servie par une copie de 15 minutes (copieFantasyGT.ts).
  *
  * Server Action = POST : la garde de session est ici, pas dans le proxy.
  */
@@ -34,6 +33,8 @@ export type LectureFantasyGT =
       evenements: { id: string; nom: string; etat: string }[];
       /** L'événement affiché, ou null si aucun ne contient notre tournoi. */
       vue: VueFantasyGT | null;
+      /** Quand ces données ont été lues chez Game Tracker (la copie peut avoir 15 minutes). */
+      luA: string;
     }
   | { ok: false; erreur: string };
 
@@ -42,27 +43,28 @@ export async function lireFantasyGT(tournamentId: string, evenementId?: string):
   if (!UUID.test(tournamentId)) return { ok: false, erreur: 'Identifiant de tournoi invalide.' };
 
   try {
-    const [engine, evenements] = await Promise.all([loadEngineData(tournamentId), listerEvenementsFantasy()]);
+    const [engine, liste] = await Promise.all([loadEngineData(tournamentId), evenementsEnCopie()]);
+    const { evenements } = liste;
     if (!engine) return { ok: false, erreur: 'Tournoi introuvable.' };
     const interne = await chargerInterneFantasy(supabaseAnon(), engine);
 
-    let detail: DetailFantasyGT | null = null;
+    let lu: Awaited<ReturnType<typeof detailEnCopie>> | null = null;
     if (evenementId !== undefined) {
       // Choix explicite dans la liste : on l'affiche, même s'il ne contient pas notre tournoi.
       if (!evenements.some((e) => e.id === evenementId)) return { ok: false, erreur: 'Événement Fantasy inconnu.' };
-      detail = await detailEvenementFantasy(evenementId);
+      lu = await detailEnCopie(evenementId);
     } else {
       for (const e of evenementsProbables(interne, evenements).slice(0, MAX_ESSAIS)) {
-        const d = await detailEvenementFantasy(e.id);
-        if (trouverNotreTournoi(interne, d)) {
-          detail = d;
+        const d = await detailEnCopie(e.id);
+        if (trouverNotreTournoi(interne, d.detail)) {
+          lu = d;
           break;
         }
       }
     }
 
     // Nos espérances sont un plus : sans elles, le jeu de Game Tracker s'affiche quand même.
-    const fantasy = detail
+    const fantasy = lu
       ? await getFantasy(engine).catch((e: Error) => {
           console.error(`Fantasy (${tournamentId}) :`, e.message);
           return null;
@@ -73,7 +75,8 @@ export async function lireFantasyGT(tournamentId: string, evenementId?: string):
     return {
       ok: true,
       evenements: evenements.map(({ id, nom, etat }) => ({ id, nom, etat })),
-      vue: detail ? vueFantasyGT(detail, interne, esperances) : null,
+      vue: lu ? vueFantasyGT(lu.detail, interne, esperances) : null,
+      luA: (lu ?? liste).luA,
     };
   } catch (e) {
     return { ok: false, erreur: (e as Error).message };

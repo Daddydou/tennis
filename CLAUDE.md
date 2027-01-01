@@ -106,7 +106,7 @@ Doc : docs/game-tracker-fantasy.md. Partie NBA de l'API volontairement ignorée.
 
 - Code : lib/gameTrackerFantasy.ts (pur), externe/gameTrackerFantasyClient.ts (GET seulement), db/gameTrackerFantasy.ts (lecture), app/tournoi/[id]/fantasy/gameTrackerFantasyActions.ts et PanneauFantasyGT.tsx.
 - Même clé que les picks (`GAMETRACKER_PICKS_KEY`), avec le droit `read:fantasy` ajouté par l'admin de Game Tracker.
-- Bouton manuel uniquement, rien n'est écrit en base, points affichés = les leurs (jamais recalculés). Notre modèle n'ajoute que ses espérances, sur les joueurs retrouvés à la même place ET sous le même nom.
+- Bouton manuel uniquement, réponses gardées 15 minutes (copieFantasyGT.ts, demande de leur admin : ne pas contourner), rien n'est écrit en base, points affichés = les leurs (jamais recalculés). Notre modèle n'ajoute que ses espérances, sur les joueurs retrouvés à la même place ET sous le même nom.
 
 ## Vérifier la prod (point de contrôle /api/verif)
 

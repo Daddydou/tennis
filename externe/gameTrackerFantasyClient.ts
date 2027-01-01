@@ -13,7 +13,7 @@ import {
  * Dossier `externe/` : aucun import Next ni Supabase.
  *
  * CLÉ : la même que pour les picks, `GAMETRACKER_PICKS_KEY`, à laquelle l'admin
- * de Game Tracker doit AJOUTER le droit `read:fantasy`. Lue au moment de
+ * de Game Tracker a AJOUTÉ le droit `read:fantasy`. Lue au moment de
  * l'appel, jamais citée dans un message d'erreur (ni en-têtes, ni erreur
  * d'origine de `fetch`, ni texte de Game Tracker).
  */
@@ -28,7 +28,7 @@ const MESSAGES: Record<string, string> = {
   CLE_INVALIDE: 'la clé GAMETRACKER_PICKS_KEY est inconnue.',
   CLE_REVOQUEE: 'la clé a été révoquée : en demander une nouvelle à l’admin.',
   CLE_EXPIREE: 'la clé a expiré : en demander une nouvelle à l’admin.',
-  DROIT_ABSENT: 'ta clé n’a pas encore le droit de lire la Fantasy. Demande à l’admin de Game Tracker d’y ajouter « read:fantasy ».',
+  DROIT_ABSENT: 'ta clé n’a pas le droit de lire la Fantasy (read:fantasy). Vérifie que GAMETRACKER_PICKS_KEY est bien la clé « App de Daddy ».',
   CLE_SANS_JOUEUR: 'la clé n’est rattachée à aucun joueur.',
   JEU_INTERDIT: 'tu n’as plus accès au tennis chez Game Tracker.',
   EVENEMENT_INTROUVABLE: 'cet événement Fantasy n’existe pas (ou plus).',

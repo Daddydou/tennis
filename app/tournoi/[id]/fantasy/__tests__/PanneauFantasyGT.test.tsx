@@ -32,11 +32,12 @@ describe('PanneauFantasyGT', () => {
   });
 
   it('montre mes choix, les conseils, le classement ; une tranche vide est « à choisir »', async () => {
-    lire.mockResolvedValue({ ok: true, evenements: [{ id: 'e1', nom: 'Lézatépé 500', etat: 'ouvert' }], vue: VUE });
+    lire.mockResolvedValue({ ok: true, luA: '2026-10-25T08:30:00.000Z', evenements: [{ id: 'e1', nom: 'Lézatépé 500', etat: 'ouvert' }], vue: VUE });
     render(<PanneauFantasyGT tournamentId="t" />);
     await cliquer();
     expect(await screen.findByText(/26\/10\/2026 11:00/)).toBeTruthy();
     expect(screen.getByText(/Holger RUNE \(55,4\)/)).toBeTruthy();
+    expect(screen.getByText(/Lu chez Game Tracker le 25\/10\/2026 09:30/)).toBeTruthy();
     expect(screen.getByText('à choisir')).toBeTruthy();
     expect(screen.getByText('61 pts')).toBeTruthy();
     // L'équipe vide d'un autre n'est pas « vide » : elle est cachée.
@@ -51,7 +52,7 @@ describe('PanneauFantasyGT', () => {
   });
 
   it('tournoi introuvable : choisir un événement relance la lecture', async () => {
-    lire.mockResolvedValue({ ok: true, evenements: [{ id: 'e1', nom: 'Lézatépé 500', etat: 'termine' }], vue: null });
+    lire.mockResolvedValue({ ok: true, luA: '2026-10-25T08:30:00.000Z', evenements: [{ id: 'e1', nom: 'Lézatépé 500', etat: 'termine' }], vue: null });
     render(<PanneauFantasyGT tournamentId="t" />);
     await cliquer();
     await userEvent.selectOptions(await screen.findByLabelText('Événement'), 'e1');

@@ -162,6 +162,11 @@ export default function PanneauFantasyGT({ tournamentId }: { tournamentId: strin
           {pending && <Spinner />}
           {pending ? 'Lecture en cours' : vue ? 'Actualiser' : 'Lire la Fantasy Game Tracker'}
         </button>
+        {lecture?.ok && (
+          <p className="text-xs text-zinc-600">
+            Lu chez Game Tracker le {heureParis(lecture.luA)}. Une lecture sert pendant 15 minutes au plus.
+          </p>
+        )}
       </div>
 
       {lecture && !lecture.ok && (
