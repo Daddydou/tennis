@@ -22,6 +22,7 @@
 import {
   correspondanceTours,
   memeNom,
+  positionVoisine,
   type MatchInterne,
 } from './bracketExternePont';
 
@@ -488,7 +489,7 @@ export function preparerEnvoi(p: ParametresEnvoi): PreparationEnvoi {
       raisons.push(
         deja
           ? `${nomInterne} est déjà pické chez Game Tracker à un autre tour.`
-          : `${nomInterne} (position ${position}) n’est pas dans ton pool Game Tracker pour ce tour.`,
+          : `${nomInterne} (position ${position}) n’est pas dans ton pool Game Tracker pour ce tour : Game Tracker ne le propose pas. Retire-le dans l’onglet Picks et choisis un joueur de sa liste (ci-dessous).`,
       );
       return null;
     }
@@ -641,15 +642,21 @@ export interface PoolLocalGT {
 }
 
 /**
- * Le pool du tour ouvert chez Game Tracker, traduit en NOS player_id, pour
+ * Le pool d'un tour chez Game Tracker (par défaut le tour ouvert), traduit en NOS player_id, pour
  * signaler sur l'écran picks les joueurs qui seraient refusés à l'envoi.
  * null si aucun tour n'est ouvert ou si les tableaux ne se superposent pas.
  *
  * INDICATIF : le recoupement par le nom se fait à l'envoi (`preparerEnvoi`),
  * qui reste la seule garde avant d'écrire chez Game Tracker.
  */
-export function poolParJoueur(etat: EtatGT, rounds: string[], matchsPremierTour: MatchInterne[]): PoolLocalGT | null {
-  const to = etat.tourOuvert;
+export function poolParJoueur(
+  etat: EtatGT,
+  rounds: string[],
+  matchsPremierTour: MatchInterne[],
+  /** Nos noms : si les deux joueurs d'un match sont rangés dans l'ordre inverse, le nom tranche. */
+  noms: Map<string, string> = new Map(),
+  to: TourOuvertGT | null = etat.tourOuvert,
+): PoolLocalGT | null {
   if (!to) return null;
   const tours = correspondanceTours(etat.tournoi.drawSize, rounds);
   if (!tours.ok) return null;
@@ -663,7 +670,10 @@ export function poolParJoueur(etat: EtatGT, rounds: string[], matchsPremierTour:
   }
   const parJoueur: PoolLocalGT['parJoueur'] = {};
   for (const j of [...to.pool.haut, ...to.pool.bas]) {
-    const id = idDePosition.get(j.position);
+    const correspond = (id: string | undefined) => !!id && noms.has(id) && memeNom(j.prenom, j.nom, noms.get(id)!);
+    const place = idDePosition.get(j.position);
+    const voisin = idDePosition.get(positionVoisine(j.position));
+    const id = !correspond(place) && correspond(voisin) ? voisin : place;
     if (id) parJoueur[id] = { enAttente: j.enAttente, dejaPicke: j.dejaPicke };
   }
   return { roundLocal, parJoueur };

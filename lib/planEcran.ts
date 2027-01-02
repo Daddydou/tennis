@@ -12,6 +12,8 @@
  * Les tirages (coûteux) ne sont faits qu'à la première demande.
  */
 
+import { accepteGT, dansListe } from './listesGT';
+import type { PoolLocalGT } from './gameTrackerPicks';
 import type { DonneesPlan, ParticipantDonnees } from './planDonnees';
 import { planAvecPlanB, type PlanDetaille } from './planPicks';
 import {
@@ -50,6 +52,8 @@ export interface Monde {
   d: DonneesPlan;
   t: Tableau;
   moments: Moments;
+  /** Espérances des seuls picks que Game Tracker accepte (= moments.esp sans liste lue). */
+  espPick: Moments['esp'];
   moitieParId: Record<string, Half>;
   /** Les tirages, calculés à la première demande. */
   contexte(): Contexte;
@@ -57,7 +61,18 @@ export interface Monde {
 
 export const cleSlot = (s: { round: string; half: Half | null }) => `${s.round}|${s.half ?? ''}`;
 
-export function construireMonde(d: DonneesPlan, nbScenarios?: number): Monde {
+/** Les espérances, sans les tours où le joueur n'est pas retenu. */
+function filtrerEsp(esp: Moments['esp'], garder: (id: string, round: string) => boolean): Moments['esp'] {
+  return Object.fromEntries(
+    Object.entries(esp).map(([id, parTour]) => [
+      id,
+      Object.fromEntries(Object.entries(parTour).filter(([round]) => garder(id, round))),
+    ]),
+  );
+}
+
+/** `listes` : joueurs acceptés par Game Tracker, par tour (lib/listesGT.ts). Vide = aucun filtre. */
+export function construireMonde(d: DonneesPlan, nbScenarios?: number, listes: PoolLocalGT[] = []): Monde {
   const blend = new Map<string, number>();
   for (const [a, b, p] of d.blend) {
     blend.set(`${d.joueurs[a].id}|${d.joueurs[b].id}`, p);
@@ -86,9 +101,12 @@ export function construireMonde(d: DonneesPlan, nbScenarios?: number): Monde {
     d,
     t,
     moments,
+    espPick: listes.length ? filtrerEsp(moments.esp, (id, r) => accepteGT(listes, id, r)) : moments.esp,
     moitieParId,
     contexte() {
-      if (!ctx) ctx = creerContexte(t, genererScenarios(t, d.ouverture, d.r0, S, 2026), moments.esp);
+      // Remplaçants simulés (moi et mes rivaux) : la liste vaut pour tous, mais « déjà pické » ne concerne que moi.
+      const esp = listes.length ? filtrerEsp(moments.esp, (id, r) => dansListe(listes, id, r)) : moments.esp;
+      if (!ctx) ctx = creerContexte(t, genererScenarios(t, d.ouverture, d.r0, S, 2026), esp);
       return ctx;
     },
   };
@@ -166,7 +184,7 @@ export function planDe(
     .map((s) => ({ round: s.round, half: s.half, playerId: d.joueurs[choix[cleSlot(s)]].id }));
   return planAvecPlanB({
     slots: libres,
-    esperances: m.moments.esp,
+    esperances: m.espPick,
     moitie: m.moitieParId,
     exclus: new Set([...utilisesDe(p)].map((j) => d.joueurs[j].id)),
     risque: { ecart: m.moments.ecart, k: K_AGRESSIVITE[mode] },
@@ -215,7 +233,7 @@ export function rechercheRivaux(
     m.contexte(),
     participantPourSimulation(d, moi),
     rivaux.map((r) => participantPourSimulation(d, r)),
-    m.moments.esp,
+    m.espPick,
     { imposes },
   );
 }

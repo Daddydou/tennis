@@ -47,8 +47,8 @@ export default async function TournoiLayout({
         </div>
       </header>
       <TournoiNav id={id} masters={estMasters(tournoi.rounds)} davis={estDavis(tournoi.rounds)} />
-      {/* Le pool lu sur le Dashboard reste connu de la grille de l'onglet Picks. */}
-      <FournisseurPoolGT>{children}</FournisseurPoolGT>
+      {/* La liste lue sur le Dashboard sert aux propositions de l'onglet Picks. */}
+      <FournisseurPoolGT tournamentId={id}>{children}</FournisseurPoolGT>
     </Entonnoir>
   );
 }
