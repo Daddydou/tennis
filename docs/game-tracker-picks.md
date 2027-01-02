@@ -8,13 +8,13 @@ Résumé de l'API « Picks tennis » de Game Tracker (l'app de Thomas) et de la 
 2. Mets-la dans `.env.local` : `GAMETRACKER_PICKS_KEY=bk_live_…` (jamais dans le code, jamais dans une conversation).
 3. Sur Vercel : Settings > Environment Variables > `GAMETRACKER_PICKS_KEY`, type **sensitive**, puis redéploie (une variable ne s'applique qu'aux nouveaux déploiements).
 4. Relie chaque tournoi à son tournoi Game Tracker. Sans lien, rien n'est envoyé. Deux façons :
-   - depuis le panneau Game Tracker de l'écran Picks : « Lire Game Tracker » propose la liste des tournois correspondants (même circuit, même année, même tableau) ; choisis-en un et clique sur **Relier** ;
+   - depuis le panneau Game Tracker du Dashboard du tournoi : « Lire Game Tracker » propose la liste des tournois correspondants (même circuit, même année, même tableau) ; choisis-en un et clique sur **Relier** ;
    - ou depuis la page « Synchroniser le bracket de Thomas » (`/import/thomas`), qui ne liste que les tournois présents dans l'API bracket de Thomas (Lyon n'y est pas, alors qu'il est dans l'API picks).
    Le lien est le même dans les deux cas (`tn_bracket_externe_tournois.tournament_id_interne`).
 
 ## Utilisation
 
-Écran **Picks** d'un tournoi, vue « Moi », panneau repliable **Game Tracker** :
+**Dashboard** d'un tournoi, panneau repliable **Game Tracker** (bouton « Synchroniser avec Game Tracker et Thomas », appelé « Lire Game Tracker » ci-dessous ; l'onglet Picks n'a plus qu'un lien vers ce panneau) :
 
 1. **Lire Game Tracker** : affiche le tour ouvert, l'heure de verrou, ton pick actuel chez eux, le classement (rang, ex æquo compris) et ce qui serait envoyé. Les **tours à venir** (`toursAVenir`, picks à l'avance) sont listés dessous, chacun avec son verrou, ton pick actuel chez eux et son aperçu d'envoi.
 2. **Envoyer sur Game Tracker** : un seul POST, pour UN tour (le tour ouvert ou un tour à venir, un bouton par tour). Après l'envoi, l'app relit ton pick RÉEL de ce tour et signale tout écart.
@@ -85,6 +85,6 @@ Un refus de règle (403/404/422 avec `enregistre: false`) s'affiche avec la rais
 | `externe/gameTrackerPicksClient.ts` | HTTP (GET tournois / état, POST pick), clé jamais affichée |
 | `db/gameTrackerPicks.ts` | Lecture seule de notre base (lien, tableau, mes picks) |
 | `app/tournoi/[id]/picks/gameTrackerActions.ts` | Server Actions `lireGameTracker` / `envoyerGameTracker` (session exigée) |
-| `app/tournoi/[id]/picks/PanneauGameTracker.tsx` | Panneau de l'écran picks |
+| `app/tournoi/[id]/picks/PanneauGameTracker.tsx` | Panneau du Dashboard du tournoi |
 
 Tests : `npx vitest run lib/__tests__/gameTrackerPicks.test.ts externe/__tests__/gameTrackerPicksClient.test.ts` (ou `npm run test:components`).

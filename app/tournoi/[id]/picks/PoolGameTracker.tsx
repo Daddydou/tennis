@@ -5,10 +5,10 @@ import type { PoolLocalGT } from '@/lib/gameTrackerPicks';
 
 /**
  * Le pool Game Tracker lu par le panneau « Game Tracker », partagé avec la
- * grille de picks (deux composants frères de la page) pour y signaler les
- * joueurs « hors pool ». Rien n'est chargé tout seul : le pool n'existe
- * qu'après un clic sur « Lire Game Tracker ». Sans fournisseur (vue d'un
- * autre participant), les hooks renvoient « pas de pool » et ne font rien.
+ * grille de picks pour y signaler les joueurs « hors pool ». Le panneau est sur
+ * le Dashboard et la grille dans l'onglet Picks : le fournisseur est donc dans le
+ * layout du tournoi, qui reste en place d'un onglet à l'autre. Rien n'est chargé tout seul : le pool n'existe
+ * qu'après un clic dans le panneau. Sans fournisseur, les hooks renvoient « pas de pool » et ne font rien.
  */
 
 interface Valeur {

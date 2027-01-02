@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { supprimerPick, validerPick } from '../picks/actions';
@@ -524,9 +525,9 @@ export default function PlanPicks({
         {valideRecemment && (
           <div className="rounded-xl bg-zinc-100 px-3 py-2 text-xs text-zinc-800">
             Pick validé chez nous. Pour qu’il compte chez Thomas, envoie-le sur Game Tracker :{' '}
-            <a href="#game-tracker" className="font-medium underline underline-offset-2">
-              ouvrir le panneau Game Tracker
-            </a>
+            <Link href={`/tournoi/${d.tournoiId}#game-tracker`} className="font-medium underline underline-offset-2">
+              ouvrir le panneau Game Tracker du Dashboard
+            </Link>
             .
           </div>
         )}
