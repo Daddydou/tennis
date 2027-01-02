@@ -6,8 +6,7 @@ import { MastersPicks } from '../MastersEcrans';
 import { notFound } from 'next/navigation';
 import NoteCotesUtilisees from '../NoteCotesUtilisees';
 import ProvenanceElo from './ProvenanceElo';
-import PanneauGameTracker from './PanneauGameTracker';
-import { FournisseurPoolGT } from './PoolGameTracker';
+import LienGameTracker from './LienGameTracker';
 import { pointsPicksParStock, stocksDuGroupe } from '../pointsStock';
 import PlanPicks from '../plan/PlanPicks';
 import AnalyseJoueurs from './AnalyseJoueurs';
@@ -60,24 +59,20 @@ export default async function PicksPage({
   }
   // Coupe Davis : le plan des tournois classiques ne connaît ni les nations (Elo par défaut) ni le barème
   // Davis. On montre les conseils du modèle Davis ; les picks se posent sur Game Tracker et reviennent ici
-  // par « Lire Game Tracker » une fois le tour verrouillé.
+  // par le panneau Game Tracker du Dashboard une fois le tour verrouillé.
   if (tournoiMasters && estDavis(tournoiMasters.rounds)) {
     return (
-      <FournisseurPoolGT>
-        <div className="space-y-5">
-          <p className={noteInfo}>
-            Les picks de la Coupe Davis se posent sur Game Tracker. Conseils ci-dessous d&apos;après l&apos;Elo des joueurs de chaque équipe (détail, bracket et pronos des matchs : onglet{' '}
-            <Link href={`/tournoi/${id}/pronostic`} className="underline underline-offset-2">
-              Pronos
-            </Link>
-            ).
-          </p>
-          <PicksDavis id={id} />
-          <div id="game-tracker" className="scroll-mt-4">
-            <PanneauGameTracker tournamentId={id} />
-          </div>
-        </div>
-      </FournisseurPoolGT>
+      <div className="space-y-5">
+        <p className={noteInfo}>
+          Les picks de la Coupe Davis se posent sur Game Tracker. Conseils ci-dessous d&apos;après l&apos;Elo des joueurs de chaque équipe (détail, bracket et pronos des matchs : onglet{' '}
+          <Link href={`/tournoi/${id}/pronostic`} className="underline underline-offset-2">
+            Pronos
+          </Link>
+          ).
+        </p>
+        <PicksDavis id={id} />
+        <LienGameTracker tournamentId={id} />
+      </div>
     );
   }
 
@@ -180,136 +175,130 @@ export default async function PicksPage({
   const pointsJoues = picksJoues.reduce((s, p) => s + (p.points ?? 0), 0);
 
   return (
-    <FournisseurPoolGT>
-      <div className="space-y-5">
+    <div className="space-y-5">
 
-        {/* ── Pour qui, et où chacun en est : une seule rangée. ── */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {stocksResume.map((s) => {
-            const actif = (s.id ?? null) === stockId;
-            const pts = picksParStock.get(s.id) ?? 0;
-            return participants.length > 0 ? (
-              <Link
-                key={s.id ?? 'moi'}
-                href={lienParticipant(s.id ?? null)}
-                aria-current={actif ? 'page' : undefined}
-                className={`${pilleSelecteur(actif)} gap-1.5`}
-              >
-                {s.nom}
-                <span className={`tabular-nums ${actif ? 'text-blue-100' : 'text-juste'}`}>{pts} pts</span>
-              </Link>
-            ) : (
-              <div key={s.id ?? 'moi'} className={`flex min-h-11 items-center gap-1.5 px-3 text-sm ${carte}`}>
-                <span className="font-medium">{s.nom}</span>
-                <span className="tabular-nums text-juste">{pts} pts</span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Pour QUI on pique : impossible à rater. */}
-        {stockId !== null && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-100 px-3 py-2 text-sm text-amber-950">
-            <span>
-              Tu modifies les picks de <strong>{nomStock}</strong>, pas les tiens.
-            </span>
-            <Link href={lienParticipant(null)} className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">
-              Revenir à mes picks
+      {/* ── Pour qui, et où chacun en est : une seule rangée. ── */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {stocksResume.map((s) => {
+          const actif = (s.id ?? null) === stockId;
+          const pts = picksParStock.get(s.id) ?? 0;
+          return participants.length > 0 ? (
+            <Link
+              key={s.id ?? 'moi'}
+              href={lienParticipant(s.id ?? null)}
+              aria-current={actif ? 'page' : undefined}
+              className={`${pilleSelecteur(actif)} gap-1.5`}
+            >
+              {s.nom}
+              <span className={`tabular-nums ${actif ? 'text-blue-100' : 'text-juste'}`}>{pts} pts</span>
             </Link>
-          </div>
-        )}
-
-        {/* ── La décision du moment ── */}
-        {tourCourant && (
-          <div className="space-y-0.5">
-            <h2 className="text-lg font-semibold">
-              {libellePicksAPoser({ tour: tourCourant, reste, reserves })}
-            </h2>
-            {enAttente && (
-              <p className="text-sm text-zinc-600">
-                Les joueurs du {tourCourant} ne seront connus qu&apos;à la fin du {tourEnJeu}. Tu peux déjà
-                réserver tes joueurs ci-dessous ; la validation s&apos;ouvrira à ce moment-là.
-              </p>
-            )}
-          </div>
-        )}
-
-        <PlanPicks
-          key={stockId ?? 'moi'}
-          donnees={donnees}
-          stockId={stockId}
-          insights={insightsParId}
-          reservationsInitiales={reservationsInitiales}
-        />
-
-        {/* Joueurs du tour : toujours visibles, même quand tous les picks sont posés. */}
-        <AnalyseJoueurs affiches={construireAnalyseJoueurs(donnees)} />
-
-        {/* Game Tracker : MES picks uniquement (la clé agit au nom d'un seul joueur). */}
-        {stockId === null && (
-          <div id="game-tracker" className="scroll-mt-4">
-            <PanneauGameTracker tournamentId={id} />
-          </div>
-        )}
-
-        {/* ── Suivi : les picks des tours déjà joués ── */}
-        {picksJoues.length > 0 && (
-          <details className={`${carte} px-4 py-1`}>
-            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium text-zinc-700">
-              <span>
-                Tours joués : {picksJoues.length} pick{picksJoues.length > 1 ? 's' : ''}
-              </span>
-              <span className="tabular-nums text-zinc-900">{pointsJoues} pts</span>
-            </summary>
-            <ul className="space-y-1.5 pb-3 text-sm">
-              {picksJoues.map((p) => (
-                <li
-                  key={`${p.round}|${p.half ?? ''}`}
-                  className={`flex items-center gap-3 ${classeLigneResultat(ligneDepuisPoints(p.points))}`}
-                >
-                  <span className="w-20 shrink-0 text-xs text-zinc-600">
-                    {p.round}
-                    {p.half ? ` · ${MOITIE[p.half] ?? p.half}` : ''}
-                  </span>
-                  <span className={`min-w-0 flex-1 truncate ${stockId === null ? 'font-medium text-moi' : ''}`}>{players[p.player_id]?.name ?? p.player_id}</span>
-                  <span className={`shrink-0 font-mono tabular-nums ${couleurPoints(p.points ?? 0)}`}>{p.points ?? 0}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-
-        {/* ── Méthode et sources, sous la décision. ── */}
-        <section className="space-y-2">
-          <details className={`${carte} px-4 py-1 text-xs`}>
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-zinc-700">
-              Comment lire cet écran
-            </summary>
-            <div className="space-y-2 pb-2 leading-relaxed text-zinc-700">
-              <p>
-                Le plan répartit tes picks restants sur tous les tours à venir (un joueur une seule fois par
-                tournoi) à partir de milliers de tableaux simulés, recalculés dans ton navigateur à chaque choix.
-                Prudent, Équilibré et Audacieux changent l&apos;appétit pour le risque ; « Contre Laki et
-                Thomas » cherche ce qui maximise ta chance de finir devant eux.
-              </p>
-              <p>
-                « Réserver » garde un joueur pour un tour à venir : la réservation est enregistrée dans l&apos;app (la même sur téléphone et ordinateur) mais ce n&apos;est pas un pick : rien n&apos;est compté, et rien ne part chez Game Tracker tant que tu ne cliques pas sur « Envoyer » dans le panneau Game Tracker (qui envoie alors tes réservations pour les tours à venir). Seul
-                le tour dont les joueurs sont connus se valide. Le grand tableau donne, par joueur et par tour,
-                les points espérés : un clic sur une case réserve ce joueur pour ce tour.
-              </p>
-              <p>
-                Source de l&apos;Elo : sans marque = trouvé ; <span className="font-medium text-amber-700">import</span>{' '}
-                = calculé sur nos seuls tournois ; <span className="font-medium text-red-700">défaut</span> = valeur
-                par défaut, à vérifier ; <span className="font-medium text-violet-700">ambigu</span> = plusieurs
-                homonymes possibles.
-              </p>
+          ) : (
+            <div key={s.id ?? 'moi'} className={`flex min-h-11 items-center gap-1.5 px-3 text-sm ${carte}`}>
+              <span className="font-medium">{s.nom}</span>
+              <span className="tabular-nums text-juste">{pts} pts</span>
             </div>
-          </details>
-          <NoteCotesUtilisees n={blend.coteUtilisables} />
-          {/* Un joueur fort en « maison » ou en « défaut » signale une correspondance de nom à corriger. */}
-          <ProvenanceElo elos={elos} playerRows={playerRows} tour={tournament.tour} />
-        </section>
+          );
+        })}
       </div>
-    </FournisseurPoolGT>
+
+      {/* Pour QUI on pique : impossible à rater. */}
+      {stockId !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-100 px-3 py-2 text-sm text-amber-950">
+          <span>
+            Tu modifies les picks de <strong>{nomStock}</strong>, pas les tiens.
+          </span>
+          <Link href={lienParticipant(null)} className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">
+            Revenir à mes picks
+          </Link>
+        </div>
+      )}
+
+      {/* ── La décision du moment ── */}
+      {tourCourant && (
+        <div className="space-y-0.5">
+          <h2 className="text-lg font-semibold">
+            {libellePicksAPoser({ tour: tourCourant, reste, reserves })}
+          </h2>
+          {enAttente && (
+            <p className="text-sm text-zinc-600">
+              Les joueurs du {tourCourant} ne seront connus qu&apos;à la fin du {tourEnJeu}. Tu peux déjà
+              réserver tes joueurs ci-dessous ; la validation s&apos;ouvrira à ce moment-là.
+            </p>
+          )}
+        </div>
+      )}
+
+      <PlanPicks
+        key={stockId ?? 'moi'}
+        donnees={donnees}
+        stockId={stockId}
+        insights={insightsParId}
+        reservationsInitiales={reservationsInitiales}
+      />
+
+      {/* Joueurs du tour : toujours visibles, même quand tous les picks sont posés. */}
+      <AnalyseJoueurs affiches={construireAnalyseJoueurs(donnees)} />
+
+      {/* Game Tracker : MES picks uniquement (la clé agit au nom d'un seul joueur). */}
+      {stockId === null && <LienGameTracker tournamentId={id} />}
+
+      {/* ── Suivi : les picks des tours déjà joués ── */}
+      {picksJoues.length > 0 && (
+        <details className={`${carte} px-4 py-1`}>
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium text-zinc-700">
+            <span>
+              Tours joués : {picksJoues.length} pick{picksJoues.length > 1 ? 's' : ''}
+            </span>
+            <span className="tabular-nums text-zinc-900">{pointsJoues} pts</span>
+          </summary>
+          <ul className="space-y-1.5 pb-3 text-sm">
+            {picksJoues.map((p) => (
+              <li
+                key={`${p.round}|${p.half ?? ''}`}
+                className={`flex items-center gap-3 ${classeLigneResultat(ligneDepuisPoints(p.points))}`}
+              >
+                <span className="w-20 shrink-0 text-xs text-zinc-600">
+                  {p.round}
+                  {p.half ? ` · ${MOITIE[p.half] ?? p.half}` : ''}
+                </span>
+                <span className={`min-w-0 flex-1 truncate ${stockId === null ? 'font-medium text-moi' : ''}`}>{players[p.player_id]?.name ?? p.player_id}</span>
+                <span className={`shrink-0 font-mono tabular-nums ${couleurPoints(p.points ?? 0)}`}>{p.points ?? 0}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {/* ── Méthode et sources, sous la décision. ── */}
+      <section className="space-y-2">
+        <details className={`${carte} px-4 py-1 text-xs`}>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-zinc-700">
+            Comment lire cet écran
+          </summary>
+          <div className="space-y-2 pb-2 leading-relaxed text-zinc-700">
+            <p>
+              Le plan répartit tes picks restants sur tous les tours à venir (un joueur une seule fois par
+              tournoi) à partir de milliers de tableaux simulés, recalculés dans ton navigateur à chaque choix.
+              Prudent, Équilibré et Audacieux changent l&apos;appétit pour le risque ; « Contre Laki et
+              Thomas » cherche ce qui maximise ta chance de finir devant eux.
+            </p>
+            <p>
+              « Réserver » garde un joueur pour un tour à venir : la réservation est enregistrée dans l&apos;app (la même sur téléphone et ordinateur) mais ce n&apos;est pas un pick : rien n&apos;est compté, et rien ne part chez Game Tracker tant que tu ne cliques pas sur « Envoyer » dans le panneau Game Tracker du Dashboard (qui envoie alors tes réservations pour les tours à venir). Seul
+              le tour dont les joueurs sont connus se valide. Le grand tableau donne, par joueur et par tour,
+              les points espérés : un clic sur une case réserve ce joueur pour ce tour.
+            </p>
+            <p>
+              Source de l&apos;Elo : sans marque = trouvé ; <span className="font-medium text-amber-700">import</span>{' '}
+              = calculé sur nos seuls tournois ; <span className="font-medium text-red-700">défaut</span> = valeur
+              par défaut, à vérifier ; <span className="font-medium text-violet-700">ambigu</span> = plusieurs
+              homonymes possibles.
+            </p>
+          </div>
+        </details>
+        <NoteCotesUtilisees n={blend.coteUtilisables} />
+        {/* Un joueur fort en « maison » ou en « défaut » signale une correspondance de nom à corriger. */}
+        <ProvenanceElo elos={elos} playerRows={playerRows} tour={tournament.tour} />
+      </section>
+    </div>
   );
 }

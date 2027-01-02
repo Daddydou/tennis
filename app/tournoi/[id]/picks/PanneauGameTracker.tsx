@@ -11,7 +11,8 @@ import type { LigneEnvoi, PickGT, PreparationEnvoi, TourOuvertGT } from '@/lib/g
  * Picks -> Game Tracker : lecture, puis envoi MANUEL. Rien ne part tout seul,
  * rien ne se charge à l'ouverture de la page (la doc de l'API demande de ne
  * pas appeler à chaque affichage) : c'est le bouton « Lire » qui interroge.
- * Affiché pour MES picks uniquement (la clé agit au nom d'un seul joueur).
+ * Affiché pour MES picks uniquement (la clé agit au nom d'un seul joueur),
+ * sur le Dashboard du tournoi (l'onglet Picks n'a plus qu'un lien vers lui).
  */
 
 const heureParis = (iso: string | null) =>
@@ -82,11 +83,9 @@ export default function PanneauGameTracker({ tournamentId }: { tournamentId: str
       <summary className="min-h-11 cursor-pointer select-none py-2 text-sm font-semibold">Game Tracker et bracket de Thomas</summary>
       <div className="space-y-3 pb-2 text-sm">
         <p className="text-xs text-zinc-500">
-          Un seul clic sur « Synchroniser » : lit ton état chez Game Tracker, rapatrie le bracket de Thomas (résultats, pronostics,
-          points : lecture seule chez lui) et envoie tes picks VALIDÉS du tour ouvert quand ils diffèrent des leurs. Une simple
-          réservation ne part jamais toute seule : « Envoyer » ci-dessous reste là pour les réservations et les tours à venir. Un pick posé chez eux peut être redirigé automatiquement si un joueur « en attente »
-          perd : relis avant le verrou. À chaque lecture, les tours déjà verrouillés chez Game Tracker sont recopiés chez nous
-          pour Moi, Laki et Thomas : c&apos;est leur jeu qui compte.
+          Lit Game Tracker et le bracket de Thomas, recopie chez nous les tours déjà verrouillés, puis envoie tes picks VALIDÉS du
+          tour ouvert s&apos;ils diffèrent des leurs. Une simple réservation ne part qu&apos;avec « Envoyer ». Un joueur « en
+          attente » peut être remplacé chez eux s&apos;il perd : relis avant le verrou.
         </p>
 
         <button onClick={lire} disabled={pending} className={boutonSecondaire}>

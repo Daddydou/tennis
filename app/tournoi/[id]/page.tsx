@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import MastersDashboard from './MastersDashboard';
 import DavisClassements from './DavisClassements';
+import PanneauGameTracker from './picks/PanneauGameTracker';
 import { lireDavisPronos } from '@/db/davisPronos';
 import { estDavis } from '@/lib/davisRencontre';
 import { classementsDavis, pointsDavisParStock } from '@/lib/davisPronos';
@@ -104,6 +105,15 @@ export default async function DashboardPage({
       })()
     : null;
 
+  // Game Tracker (lecture, « Relier », envoi) : seul endroit où il s'affiche, rien n'est lu avant un clic.
+  // Tournoi en cours ou à venir : sous la décision du moment ; terminé : sous le classement.
+  const termine = tournoi.status === 'completed';
+  const panneauGT = matchRows.length > 0 && (
+    <div id="game-tracker" className="scroll-mt-4">
+      <PanneauGameTracker tournamentId={id} />
+    </div>
+  );
+
   return (
     <div className="space-y-5">
 
@@ -151,6 +161,8 @@ export default async function DashboardPage({
           )}
         </section>
       )}
+
+      {!termine && panneauGT}
 
       {matchRows.length === 0 ? (
         <p className="text-sm text-zinc-600">
@@ -212,6 +224,8 @@ export default async function DashboardPage({
           )}
         </section>
       )}
+
+      {termine && panneauGT}
     </div>
   );
 }

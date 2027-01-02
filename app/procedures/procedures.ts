@@ -113,8 +113,8 @@ export const GROUPES: Groupe[] = [
         resume: 'Poser chez Thomas les picks déjà choisis dans l’app.',
         quand: 'Après avoir validé ou réservé ses picks, avant le verrouillage du tour.',
         etapes: [
-          'Écran `Picks` du tournoi, panneau `Game Tracker`.',
-          'Appuyer sur `Lire Game Tracker` (le bouton du tournoi) : l’app lit Game Tracker, recopie les tours verrouillés, synchronise le bracket de Thomas (résultats, pronostics, points) ET envoie tes picks VALIDÉS du tour ouvert s’ils diffèrent de ceux de Game Tracker. On voit ensuite le tour ouvert, l’heure de verrou, le pick actuel, le classement (avec le rang) et ce qui a été envoyé. Les tours à venir sont listés dessous, chacun avec son verrou et son aperçu.',
+          'Ouvrir le tournoi : le panneau `Game Tracker et bracket de Thomas` est sur le `Dashboard` (il n’est plus dans l’onglet `Picks`, qui garde un lien vers lui).',
+          'Appuyer sur `Synchroniser avec Game Tracker et Thomas` (le « Lire Game Tracker » du tournoi) : l’app lit Game Tracker, recopie les tours verrouillés, synchronise le bracket de Thomas (résultats, pronostics, points) ET envoie tes picks VALIDÉS du tour ouvert s’ils diffèrent de ceux de Game Tracker. On voit ensuite le tour ouvert, l’heure de verrou, le pick actuel, le classement (avec le rang) et ce qui a été envoyé. Les tours à venir sont listés dessous, chacun avec son verrou et son aperçu.',
           'Si le tournoi n’est pas encore relié, choisir le bon tournoi dans la liste puis `Relier` (une seule fois par tournoi).',
           'Appuyer sur `Envoyer sur Game Tracker` (un bouton par tour : le tour ouvert ou un tour à venir, pour poser ses picks à l’avance). Un tour seulement réservé s’envoie aussi : la ligne indique « ta réservation ».',
           'Relire le résultat affiché : l’app relit le pick réel et signale tout écart.',
@@ -133,7 +133,7 @@ export const GROUPES: Groupe[] = [
           'La clé est `GAMETRACKER_PICKS_KEY` (Vercel, type sensitive). Elle est donnée par l’admin de Game Tracker, jamais collée dans une conversation.',
         ],
         doc: 'docs/game-tracker-picks.md',
-        maj: '2026-11-14',
+        maj: '2027-01-02',
       },
       {
         id: 'coupe-davis',
@@ -143,7 +143,7 @@ export const GROUPES: Groupe[] = [
         etapes: [
           'Créer le tournoi : `npm run import:davis -- --tournoi=<id Game Tracker>` (aperçu), puis la même commande avec `--ecrire`. Il apparaît dans `Tournois`, « À venir », et se relie tout seul à celui de Thomas.',
           'Ouvrir le tournoi puis `Picks` : « Mon plan de picks » répartit les quatre picks (quart haut, quart bas, demie, finale ; un pays une seule fois) comme le plan des tournois classiques : un favori peut être gardé pour plus tard s’il y rapporte plus en moyenne (« joue ce tour » = chance qu’il y soit). Plan B par tour et autres plans dessous ; recalculé à chaque résultat, les picks déjà posés sont gardés. Poser les picks sur Game Tracker : une nation par moitié en quart, une en demie, une en finale ; une nation ne se pique qu’une fois.',
-          'Cliquer sur `Lire Game Tracker` : les picks de Laki et de Thomas, les tours verrouillés et leur bracket sont repris, et mes picks validés du tour ouvert partent chez Thomas.',
+          'Sur le `Dashboard`, cliquer sur `Synchroniser avec Game Tracker et Thomas` : les picks de Laki et de Thomas, les tours verrouillés et leur bracket sont repris, et mes picks validés du tour ouvert partent chez Thomas.',
           'Avant chaque tour : ouvrir l’onglet `Pronos` (chances de chaque nation, picks conseillés, bracket des nations conseillé, pronos des matchs rencontre par rencontre, Elo de chaque joueur). Quand l’ordre des matchs est annoncé (la veille), choisir sous la rencontre qui joue le simple 1 et le simple 2, puis `Recalculer avec cette composition` : les chiffres suivent. Rien n’est enregistré : les choix se posent sur Game Tracker.',
           'Pour que la feuille de match officielle compte à chaque visite (picks, bracket, pronos) : la donner à Claude, qui la saisit dans `lib/davisEquipes.ts` (`PROGRAMME_QUARTS_2026`, champ `ordre`, plus les joueurs ajoutés ou forfaits et la paire de double), puis fusionne. L’écran affiche alors « Feuille de match officielle prise en compte ».',
           'Importer les pronos et le bracket : sur le site de Game Tracker, ouvrir la page `Pronos` (les pronos de tous apparaissent quand la rencontre a commencé ; avant, seul le mien) ou la page `Bracket` (un participant à la fois : onglets Moi / Laki / moustiton), tout copier (Ctrl+A, Ctrl+C), puis coller dans la case « Importer depuis Game Tracker » en haut de l’onglet `Pronos` de l’app. Pour un bracket, choisir de qui il s’agit avant `Enregistrer`. Les rencontres sont retrouvées par leurs deux nations, jamais par le numéro du quart ; recoller la page remplace les lignes déjà lues, sans toucher au reste.',
@@ -159,7 +159,7 @@ export const GROUPES: Groupe[] = [
           'Relancer `import:davis` ne duplique rien et ne touche jamais un résultat déjà enregistré.',
         ],
         doc: 'scripts/importer-davis.mts, lib/davisImport.ts, lib/davisRencontre.ts, lib/davisConseils.ts, lib/davisEquipes.ts ; règles complètes : Project, doc `claude/regles-coupe-davis.md`',
-        maj: '2026-11-24',
+        maj: '2027-01-02',
       },
       {
         id: 'next-gen-thomas',

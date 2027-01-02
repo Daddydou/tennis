@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import TournoiNav from './TournoiNav';
+import { FournisseurPoolGT } from './picks/PoolGameTracker';
 import Entonnoir from '@/app/Entonnoir';
 import FondTournoi from '@/app/FondTournoi';
 import { categorie, formatDate, SURFACE_LABEL } from '@/app/tournoisUi';
@@ -46,7 +47,8 @@ export default async function TournoiLayout({
         </div>
       </header>
       <TournoiNav id={id} masters={estMasters(tournoi.rounds)} davis={estDavis(tournoi.rounds)} />
-      {children}
+      {/* Le pool lu sur le Dashboard reste connu de la grille de l'onglet Picks. */}
+      <FournisseurPoolGT>{children}</FournisseurPoolGT>
     </Entonnoir>
   );
 }
