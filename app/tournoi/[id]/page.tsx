@@ -6,6 +6,7 @@ import { lireDavisPronos } from '@/db/davisPronos';
 import { estDavis } from '@/lib/davisRencontre';
 import { classementsDavis, pointsDavisParStock } from '@/lib/davisPronos';
 import { estMasters } from '@/lib/masters';
+import { aUnBracket } from '@/lib/sansBracket';
 import { notFound } from 'next/navigation';
 import { pointsBracketParStock, pointsPicksParStock, stocksDuGroupe } from './pointsStock';
 import { boutonPrimaire, boutonSecondaire, carte, zoneTactile } from '@/app/ui';
@@ -39,6 +40,7 @@ export default async function DashboardPage({
   if (estMasters(tournoi.rounds)) return <MastersDashboard id={id} tournoi={tournoi} />;
 
   const davis = estDavis(tournoi.rounds);
+  const avecBracket = aUnBracket(id);
   const [matchRows, participants, bracketRoundPicks, tousLesPicks, pronosDavis] = await Promise.all([
     getMatchRows(id),
     getParticipants(),
@@ -110,7 +112,7 @@ export default async function DashboardPage({
   const termine = tournoi.status === 'completed';
   const panneauGT = matchRows.length > 0 && (
     <div id="game-tracker" className="scroll-mt-4">
-      <PanneauGameTracker tournamentId={id} />
+      <PanneauGameTracker tournamentId={id} bracket={avecBracket} />
     </div>
   );
 
@@ -186,18 +188,23 @@ export default async function DashboardPage({
                     {l.nom}
                   </span>
 
-                  <span className="shrink-0 text-xs text-zinc-500">
-                    Bracket{' '}
-                    {l.aBracket ? (
-                      <span className="font-semibold tabular-nums text-zinc-900">{l.bracket}</span>
-                    ) : (
-                      <span className="font-medium text-zinc-500">—</span>
-                    )}
-                  </span>
+                  {/* Sans Bracket, le total EST celui des picks : pas de détail à répéter. */}
+                  {avecBracket && (
+                    <>
+                      <span className="shrink-0 text-xs text-zinc-500">
+                        Bracket{' '}
+                        {l.aBracket ? (
+                          <span className="font-semibold tabular-nums text-zinc-900">{l.bracket}</span>
+                        ) : (
+                          <span className="font-medium text-zinc-500">—</span>
+                        )}
+                      </span>
 
-                  <span className="shrink-0 text-xs text-zinc-500">
-                    Picks <span className="font-semibold tabular-nums text-zinc-900">{l.picks}</span>
-                  </span>
+                      <span className="shrink-0 text-xs text-zinc-500">
+                        Picks <span className="font-semibold tabular-nums text-zinc-900">{l.picks}</span>
+                      </span>
+                    </>
+                  )}
 
                   <span className="ml-auto flex shrink-0 items-baseline gap-1.5">
                     <span className="text-2xl font-bold tabular-nums leading-none">{l.total}</span>
@@ -209,7 +216,7 @@ export default async function DashboardPage({
           })}
           {/* Un seul rappel pour tous les brackets manquants, avec le geste
               qui le règle — plutôt qu'un « à importer » par ligne. */}
-          {lignes.some((l) => !l.aBracket) && (
+          {avecBracket && lignes.some((l) => !l.aBracket) && (
             <p className="flex flex-wrap items-center gap-x-2 text-sm text-amber-700">
               Bracket pas encore importé pour{' '}
               {lignes

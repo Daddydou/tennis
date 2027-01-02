@@ -24,6 +24,15 @@ describe('PanneauGameTracker sur le Dashboard', () => {
     expect(lire).not.toHaveBeenCalled();
   });
 
+  it('tournoi sans Bracket : ne parle que de Game Tracker, et synchronise avec envoi comme avant', async () => {
+    lire.mockResolvedValueOnce({ ok: false, erreur: 'lu' });
+    const { container } = render(<PanneauGameTracker tournamentId="t1" bracket={false} />);
+    expect(container.textContent).not.toMatch(/bracket|Thomas/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Synchroniser avec Game Tracker' }));
+    expect(await screen.findByText('lu')).toBeTruthy();
+    expect(lire).toHaveBeenCalledWith('t1', { envoyer: true });
+  });
+
   it('tournoi non relié : « Relier » pose le lien choisi puis relit sans envoyer', async () => {
     lire.mockResolvedValueOnce({
       ok: true,

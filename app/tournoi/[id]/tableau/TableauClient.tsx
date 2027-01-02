@@ -126,7 +126,7 @@ const STYLE_PICK_JEU: Record<string, string> = {
  * le joueur pické joue ce match, avec le résultat : ✓ juste, ✗ raté, sinon
  * « en attente ». Le texte porte le sens, la couleur n'est qu'un renfort.
  */
-function PicksDuJeu({ picks }: { picks: PickJeuVue[] }) {
+function PicksDuJeu({ picks, avecBracket }: { picks: PickJeuVue[]; avecBracket: boolean }) {
   if (picks.length === 0) return null;
   // Un même joueur pické par plusieurs participants : UNE ligne, les participants à côté.
   const groupes = new Map<string, { joueurNom: string; verdict: Verdict; participants: string[] }>();
@@ -138,7 +138,9 @@ function PicksDuJeu({ picks }: { picks: PickJeuVue[] }) {
   return (
     <div className="mt-2 border-t border-zinc-200 pt-1.5" data-testid="picks-du-jeu">
       {/* Titre visible : ces ✓ / ✗ jugent le pick du JEU DE PICKS, pas le pronostic du bracket (pastilles). */}
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Jeu de picks · pas le bracket</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+        {avecBracket ? 'Jeu de picks · pas le bracket' : 'Jeu de picks'}
+      </p>
       <ul aria-label="Picks du jeu" className="mt-0.5 space-y-0.5 text-xs">
         {[...groupes.values()].map((g) => (
           <li key={g.joueurNom} className={`truncate ${STYLE_PICK_JEU[g.verdict]}`}>
@@ -195,14 +197,14 @@ function CarteMatch({ m, stocks }: { m: MatchVue; stocks: StockEntree[] }) {
         ) : (
           <span />
         )}
-        {m.bilanMatch && (
+        {m.bilanMatch && stocks.length > 0 && (
           <span className="tabular-nums text-zinc-600" data-testid="bilan-match">
             {m.bilanMatch.justes}/{m.bilanMatch.participants} juste
           </span>
         )}
       </div>
       <Absents m={m} stocks={stocks} />
-      <PicksDuJeu picks={m.picksJeu} />
+      <PicksDuJeu picks={m.picksJeu} avecBracket={stocks.length > 0} />
     </div>
   );
 }
@@ -344,6 +346,7 @@ export function TableauClient({
   pointsBracket,
 }: {
   tours: TourVue[];
+  /** Participants au bracket ; vide = tournoi sans jeu Bracket (lib/sansBracket.ts), plus rien ne l'évoque. */
   stocks: StockEntree[];
   /** Points du bracket de chaque participant (clé = cleStock) ; absent : la rangée n'est pas affichée. */
   pointsBracket?: Record<string, number | null>;
@@ -363,17 +366,19 @@ export function TableauClient({
       {pointsBracket && <PointsBracket stocks={stocks} points={pointsBracket} />}
 
       {/* Bilan de chacun sur tout le tournoi : les pastilles se retrouvent sur les matchs. */}
-      <div className={`${carte} px-3 py-2`}>
-        <Bilans tours={tours} stocks={stocks} />
-        <p className="mt-1 text-xs text-zinc-500">
-          Pastille sur un joueur = vainqueur pronostiqué dans le bracket (vert juste, rouge raté, gris en attente).
-          Pastille rouge sous un match = son vainqueur n&apos;y est plus.
-        </p>
-        <p className="mt-1 text-xs text-zinc-500">
-          En bas d&apos;une carte, « Jeu de picks » = le joueur pické pour ce tour dans le jeu de picks : un autre jeu que le bracket, ses ✓ et ✗ ne
-          comptent pas dans « n/3 juste » ni dans les bilans ci-dessus.
-        </p>
-      </div>
+      {stocks.length > 0 && (
+        <div className={`${carte} px-3 py-2`}>
+          <Bilans tours={tours} stocks={stocks} />
+          <p className="mt-1 text-xs text-zinc-500">
+            Pastille sur un joueur = vainqueur pronostiqué dans le bracket (vert juste, rouge raté, gris en attente).
+            Pastille rouge sous un match = son vainqueur n&apos;y est plus.
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            En bas d&apos;une carte, « Jeu de picks » = le joueur pické pour ce tour dans le jeu de picks : un autre jeu que le bracket, ses ✓ et ✗ ne
+            comptent pas dans « n/3 juste » ni dans les bilans ci-dessus.
+          </p>
+        </div>
+      )}
 
       <div role="tablist" aria-label="Tour" className="flex gap-2 overflow-x-auto pb-1">
         {tours.map((t) => {

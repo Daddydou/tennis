@@ -26,6 +26,7 @@ import {
   type TourOuvertGT,
   tourPickable,
 } from '@/lib/gameTrackerPicks';
+import { aUnBracket } from '@/lib/sansBracket';
 import { listesParTour, type ListesGT } from '@/lib/listesGT';
 
 /**
@@ -85,7 +86,7 @@ export type LectureGameTracker =
        * encore, repris à la lecture (« Fritz bat Fils (R16) »). Vide la plupart du temps.
        */
       resultatsRepris: string[];
-      /** Bracket de Thomas rapatrié (résultats, pronostics, points). */
+      /** Bracket de Thomas rapatrié (résultats, pronostics, points) ; absent pour un tournoi sans Bracket. */
       thomas?: ResumeThomasLecture;
       /** Présent seulement si la lecture a été demandée avec l'envoi des picks validés. */
       envoiAuto?: EnvoiAuto | null;
@@ -254,7 +255,10 @@ export async function lireGameTracker(tournamentId: string, options: { envoyer?:
     } catch (e) {
       alignement = { ok: false, raisons: [(e as Error).message] };
     }
-    const { resultatsRepris, thomas } = await rapatrierDepuisThomas(tournamentId, r.gtId);
+    // Tournoi sans jeu Bracket (lib/sansBracket.ts) : rien à lire dans l'API bracket de Thomas, elle répond 404.
+    const { resultatsRepris, thomas }: { resultatsRepris: string[]; thomas?: ResumeThomasLecture } = aUnBracket(tournamentId)
+      ? await rapatrierDepuisThomas(tournamentId, r.gtId)
+      : { resultatsRepris: [] };
     let courant = r;
     if ((alignement.ok && alignement.changements.length > 0) || resultatsRepris.length > 0) {
       revalidatePath(`/tournoi/${tournamentId}`, 'layout');

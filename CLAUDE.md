@@ -48,6 +48,8 @@ pour les autres.
 
 \- app/tournoi/\[id]/simulateur/ : simulateur de bracket (Monte Carlo, scénarios de victoire)
 
+\- Tournoi sans jeu Bracket : lib/sansBracket.ts (liste d'ids ; tout autre tournoi a un bracket par défaut). Pas d'onglet Bracket ni d'appel à l'API bracket de Thomas ; Prédictions passe sous Tableau, le Simulateur de picks sous Picks.
+
 \- Import automatique (voir docs/import-auto.md) : lib/extract/ = portage pur des snippets ATP/WTA (parité testée), db/importCoeur.ts = cœur d'import SANS garde de session (l'appelant vérifie : session pour l'action, jeton x-import-token / IMPORT\_AUTO\_TOKEN pour /api/import-auto/{etat,ingest,run}), tables privées tn\_import\_auto / tn\_import\_log (0026, aucune lecture publique). Cron WTA = GitHub Actions (.github/workflows/import-auto.yml), ATP = userscript tools/userscript/ (npm run build:userscript après toute modif de lib/extract/).
 \- Elo maison (voir docs/elo-maison.md) : lib/eloMaison.ts (moteur pur), lib/eloMaisonIdentites.ts (homonymes, valeur par défaut 2000 ATP / 2100 WTA), lib/eloMaisonSuivi.ts (retard du suivi quotidien, réserve de quota API), db/eloMaison.ts (mise à jour quotidienne dans le cron), tables tn\_elo\_maison / tn\_elo\_maison\_suivi (0028). SOURCE_ELO=maison (Vercel) fait lire cette table à la place de ta_elo (db/elo.ts). Recherche, comparaisons et ré-amorçage : recherche/elo-maison/ (jamais de ré-amorçage sans lire docs/elo-maison.md).
 \- Quota API tennis : 50 requêtes / 24 h glissantes, partagées entre tableaux, Elo maison quotidien et rattrapages (externe/tennisApiClient.ts : quotaApi).

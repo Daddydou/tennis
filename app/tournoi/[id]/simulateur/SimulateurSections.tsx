@@ -32,6 +32,7 @@ export default function SimulateurSections({
   dejaInscrits,
   picksSimulesInitiaux,
   roundParDefaut,
+  bracket = true,
   sectionInitiale = 'bracket',
   vueInitiale,
 }: {
@@ -49,11 +50,13 @@ export default function SimulateurSections({
   dejaInscrits: Record<string, number>;
   picksSimulesInitiaux: Record<string, Record<string, string>>;
   roundParDefaut: string;
+  /** false : tournoi sans jeu Bracket (lib/sansBracket.ts), il ne reste que le Simulateur de picks. */
+  bracket?: boolean;
   /** Lus dans l'URL (?section=…&vue=…) : retour arrière et lien partagé retrouvent la même vue. */
   sectionInitiale?: Section;
   vueInitiale?: string;
 }) {
-  const [section, setSectionEtat] = useState<Section>(sectionInitiale);
+  const [section, setSectionEtat] = useState<Section>(bracket ? sectionInitiale : 'picks');
   const setSection = (s: Section) => {
     setSectionEtat(s);
     majParametreUrl('section', s === 'bracket' ? null : s);
@@ -61,14 +64,16 @@ export default function SimulateurSections({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5">
-        <button type="button" aria-pressed={section === 'bracket'} onClick={() => setSection('bracket')} className={pilleSelecteur(section === 'bracket')}>
-          Jeu Bracket
-        </button>
-        <button type="button" aria-pressed={section === 'picks'} onClick={() => setSection('picks')} className={pilleSelecteur(section === 'picks')}>
-          Simulateur de picks
-        </button>
-      </div>
+      {bracket && (
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" aria-pressed={section === 'bracket'} onClick={() => setSection('bracket')} className={pilleSelecteur(section === 'bracket')}>
+            Jeu Bracket
+          </button>
+          <button type="button" aria-pressed={section === 'picks'} onClick={() => setSection('picks')} className={pilleSelecteur(section === 'picks')}>
+            Simulateur de picks
+          </button>
+        </div>
+      )}
 
       {section === 'bracket' ? (
         <SimulateurBracket

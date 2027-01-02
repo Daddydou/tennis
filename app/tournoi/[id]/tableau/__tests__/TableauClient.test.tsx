@@ -48,6 +48,23 @@ function rendu() {
 // on lit celle du téléphone, qui contient les mêmes cartes.
 const telephone = () => document.querySelector('.md\\:hidden') as HTMLElement;
 
+describe('Tournoi sans jeu Bracket (aucun participant)', () => {
+  it('garde le jeu de picks et ne parle plus du bracket', () => {
+    const tours = construireTableau({
+      rounds: ['SF', 'F'],
+      matchs,
+      picks: [],
+      picksJeu: [{ participant_id: null, round: 'SF', player_id: 'a' }],
+      stocks,
+      nomJoueur: (id) => NOMS[id] ?? id,
+    });
+    const { container } = render(<TableauClient tours={tours} stocks={[]} />);
+    fireEvent.click(screen.getByRole('tab', { name: /Demi-finales/ }));
+    expect(container.textContent).not.toMatch(/bracket|juste/i);
+    expect(within(telephone()).getByTestId('picks-du-jeu').textContent).toContain('Alcaraz');
+  });
+});
+
 describe('Jeu de picks et bracket sont deux jeux distincts', () => {
   it('un ✓ du jeu de picks est titré « Jeu de picks » et ne compte pas dans « n/N juste » du bracket', () => {
     // Bracket : Moi avait Zverev (absent du match) : raté. Jeu de picks : Moi a pické Alcaraz, qui gagne : ✓.
