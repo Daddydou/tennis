@@ -7,6 +7,8 @@ import { supprimerPick, validerPick } from '../picks/actions';
 import { enregistrerReservations, type Reservation } from '../picks/reservationsActions';
 import TableauJoueurs, { type EtatSlot, type InfoSlot } from './TableauJoueurs';
 import PanneauRivaux from './PanneauRivaux';
+import { useListesGT } from '../picks/PoolGameTracker';
+import { accepteGT, dansListe, listesFiables } from '@/lib/listesGT';
 import { boutonDanger, boutonPrimaire, boutonSecondaire, carte, Spinner } from '@/app/ui';
 import type { PlayerInsight } from '@/lib/insights';
 import type { DonneesPlan } from '@/lib/planDonnees';
@@ -85,7 +87,14 @@ export default function PlanPicks({
   const [aConfirmer, setAConfirmer] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const monde = useMemo(() => construireMonde(d), [d]);
+  // Ce que Game Tracker accepte, d'après la dernière lecture : mes picks seulement (c'est mon compte).
+  const lecture = useListesGT();
+  const gt = useMemo(
+    () => listesFiables(stockId === null ? (lecture?.listes ?? []) : [], d.rounds, d.r0),
+    [lecture, stockId, d.rounds, d.r0],
+  );
+  const listes = gt.listes;
+  const monde = useMemo(() => construireMonde(d, undefined, listes), [d, listes]);
   const stock = useMemo(() => d.participants.find((p) => p.id === stockId) ?? d.participants[0], [d, stockId]);
   const rivaux = useMemo(() => (stockId === null ? d.participants.filter((p) => p.id !== null) : []), [d, stockId]);
   const termine = d.r0 >= d.rounds.length;
@@ -145,11 +154,12 @@ export default function PlanPicks({
       if (!joueur || !libresCles.has(cle) || utilises.has(j) || vus.has(j)) continue;
       if (half && joueur.moitie !== half) continue;
       if (!((monde.moments.presence[joueur.id]?.[round] ?? 0) > 0)) continue;
+      if (!accepteGT(listes, joueur.id, round)) continue;
       out[cle] = j;
       vus.add(j);
     }
     return out;
-  }, [choix, stock, libres, d.joueurs, monde]);
+  }, [choix, stock, libres, d.joueurs, monde, listes]);
 
   /* ---- Les plans, instantanés ---- */
   const plans = useMemo(
@@ -309,6 +319,18 @@ export default function PlanPicks({
     });
   }
 
+  /** Valider (ou remplacer) un pick du tour en cours directement depuis « Tous les joueurs ». */
+  function validerJoueur(idx: number, round: string) {
+    const l = lignesPlan.find((x) => x.cle === cleDeCellule(idx, round));
+    if (!l) return;
+    valider([{ ...l, joueur: idx, e: monde.moments.esp[d.joueurs[idx].id]?.[round] ?? 0 }]);
+  }
+
+  function retirerJoueur(idx: number, round: string) {
+    const l = lignesPlan.find((x) => x.cle === cleDeCellule(idx, round));
+    if (l && l.etat === 'valide' && l.joueur === idx) retirer(l);
+  }
+
   function retirer(l: LignePlan) {
     setErreur(null);
     setAConfirmer(null);
@@ -387,6 +409,17 @@ export default function PlanPicks({
           </div>
         </div>
 
+        {stockId === null && (
+          <p className="text-xs text-zinc-600">
+            {gt.perimee || !lecture
+              ? 'Liste des joueurs acceptés par Game Tracker pas à jour sur cet appareil : '
+              : `Joueurs acceptés par Game Tracker, lus le ${new Date(lecture.lu).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })} : `}
+            <Link href={`/tournoi/${d.tournoiId}#game-tracker`} className="font-medium underline underline-offset-2">
+              {gt.perimee || !lecture ? 'synchronise depuis le Dashboard' : 'resynchroniser'}
+            </Link>
+          </p>
+        )}
+
         <div className={`${carte} divide-y divide-zinc-100 overflow-hidden`}>
           {lignesPlan.map((l, i) => {
             const nouveauTour = i === 0 || lignesPlan[i - 1].slot.round !== l.slot.round;
@@ -430,6 +463,11 @@ export default function PlanPicks({
                         >
                           {l.etat === 'valide' ? 'validé' : l.etat === 'choisi' ? 'ton choix' : 'plan'}
                         </span>
+                        {l.etat === 'valide' && l.slot.round === tourCourant && !dansListe(listes, joueur.id, l.slot.round) && (
+                          <span className="mt-0.5 block text-xs text-amber-700">
+                            Game Tracker ne propose pas ce joueur : retire-le et choisis-en un autre.
+                          </span>
+                        )}
                         {l.etat === 'plan' && l.planB && (
                           <span className="mt-0.5 block text-xs text-zinc-500">
                             plan B : {d.joueurs[l.planB.joueur].nom} ({f1(l.planB.e)} pts, −{f1(l.planB.perte)} sur le plan)
@@ -628,7 +666,12 @@ export default function PlanPicks({
         cleDeCellule={cleDeCellule}
         infoSlots={infoSlots}
         onCellule={onCellule}
-        avecPoolGT={stockId === null}
+        listes={listes}
+        validable={validable}
+        pending={pending}
+        erreur={erreur}
+        onValider={validerJoueur}
+        onRetirer={retirerJoueur}
       />
     </div>
   );

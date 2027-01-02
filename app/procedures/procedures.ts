@@ -71,7 +71,7 @@ export const GROUPES: Groupe[] = [
           'Choisir une façon de jouer (`Prudent`, `Équilibré`, `Audacieux` ou `Contre Laki et Thomas`) : le plan propose un joueur pour chaque pick restant du tournoi.',
           'Garder la proposition ou en choisir une autre (`plan B`, ou une case du grand tableau) : le reste du plan s’adapte.',
           'Le grand tableau ne liste que les joueurs encore en course pour le tour à picker (ex. les QF quand le R16 est verrouillé), avec leur Elo du jour. Adversaire connu : écart d’Elo, % de victoire et points du match. Adversaire pas encore connu : les deux adversaires possibles (Elo seul, sans écart ni %) et les points du match pour chacun. Les points des tours suivants et « Déjà pris par » sont aussi affichés ; tris, filtre par moitié et `Masquer ceux déjà pickés` restent disponibles.',
-          'Appuyer sur `Valider` (ou `Valider les 2 picks du tour`).',
+          'Appuyer sur `Valider` dans le plan (ou `Valider les 2 picks du tour`), ou directement sous le nom du joueur dans `Tous les joueurs`, qui permet aussi de `Remplacer` un pick déjà validé du tour.',
         ],
         attention: [
           'Seul le tour dont les joueurs sont connus se valide. Avant, l’écran dit « validation à la fin du R32 » : on peut déjà `Réserver` : la réservation est gardée par l’app sur tous les appareils, mais ce n’est pas un pick (rien n’est compté, rien ne part tout seul). Pour la poser chez Game Tracker, voir « Envoyer ses picks sur Game Tracker ».',
@@ -79,6 +79,7 @@ export const GROUPES: Groupe[] = [
           'Vérifier pour qui on pique : un bandeau orange s’affiche quand on modifie les picks de Laki ou de Thomas.',
           '`Retirer` un pick validé demande une confirmation (`Oui, retirer`).',
           'Quand tous les picks sont posés, l’écran garde le plan (avec l’Elo et les points espérés de chaque pick) et le grand tableau : pour changer de joueur avant le verrou, `Retirer` le pick puis `Valider` un autre.',
+          'Après une synchronisation (Dashboard), le plan et `Tous les joueurs` ne proposent que les joueurs acceptés par Game Tracker. La liste est gardée sur l’appareil utilisé, avec son heure de lecture : synchroniser une fois sur le téléphone et une fois sur l’ordinateur, puis après chaque tour. La case `Montrer ceux refusés par Game Tracker` affiche les autres.',
           'En demi-finale et en finale : un seul pick.',
           'Masters (ATP Finals, WTA Finals) : l’onglet `Picks` propose aussi `Prudent`, `Équilibré`, `Audacieux` et `Contre Laki et Thomas` pour TOUT le tournoi (poules, demie, finale). Chaque carte donne les points attendus et la chance de finir devant Laki et Thomas ; le bilan détaille mauvais cas et bon cas. Les plans sont recalculés à chaque chargement, donc après chaque résultat importé. Le panneau `Game Tracker` envoie les picks de la stratégie choisie, tour ouvert seulement, après un clic.',
           'Masters : en haut de l’onglet `Picks`, les pastilles `Moi`, `Laki`, `Thomas` (avec leurs points Picks) permettent de voir les picks des autres, comme sur Paris. Pour Laki et Thomas, c’est en LECTURE SEULE (journée par journée et par poule, demie, finale) : leurs picks arrivent par `Lire Game Tracker`, une fois le tour verrouillé chez Game Tracker.',
@@ -86,7 +87,7 @@ export const GROUPES: Groupe[] = [
           'Lire les couleurs (Masters, `Picks`) : fond vert sombre = joueuse qui a gagné (✓), fond rouge sombre = perdu (✗), fond neutre = à jouer. Sous chaque joueuse, une pastille par participant (point rond avec son initiale : Moi jaune, Laki violet, Thomas orange) montre qui l’a pickée POUR CETTE JOURNÉE seulement : ✓ juste, ✗ raté, horloge = match pas encore joué. Statut d’un pick : `déjà posé` bleu, `réservé, à valider` ambre, `à poser` en pointillé gris, `verrouillé` gris foncé avec cadenas. Toujours un mot ou un signe à côté de la couleur.',
         ],
         doc: 'README.md (principe du jeu)',
-        maj: '2026-11-16',
+        maj: '2027-01-02',
       },
       {
         id: 'lire-le-tableau',
@@ -123,6 +124,7 @@ export const GROUPES: Groupe[] = [
         ],
         attention: [
           'Seuls les picks VALIDÉS partent, et seulement quand tu appuies sur `Lire Game Tracker` d’un tournoi (ou sur `Envoyer sur Game Tracker`). Une simple réservation ne part jamais avec la lecture, un tour verrouillé n’est jamais touché, un côté n’est jamais vidé, et au moindre doute rien n’est envoyé (le message dit pourquoi). Aucun envoi à l’ouverture de la page, aucun cron, et le bouton de l’accueil ne fait que lire. Les réservations de l’écran Picks (moi uniquement) sont envoyées comme des picks pour les tours où rien n’est encore validé.',
+          'Message « n’est pas dans ton pool Game Tracker » : avant les huitièmes, Game Tracker ne propose que 8 joueurs par moitié. La liste est dans le panneau (`Joueurs que Game Tracker accepte pour ce tour`), et l’onglet `Picks` ne propose plus que ces joueurs après une synchronisation. `Retirer` le joueur, en valider un de la liste, puis synchroniser à nouveau.',
           'Rien à piquer pour le tour ouvert ? Notre tableau n’a sans doute pas encore les résultats du tour précédent : mettre le tableau à jour (`Importer`), puis relire.',
           'Game Tracker peut rediriger un pick si un joueur « en attente » perd : relire juste avant le verrou.',
           'Masters (Finals) : le Dashboard a son propre bouton `Lire Game Tracker` (à côté de `Actualiser les résultats`). Il lit l’application de Thomas, recopie les picks chez nous (les miens sur les tours modifiables, ceux de tous sur les tours verrouillés) et affiche, pour chaque tour, mes picks posés chez Game Tracker et l’heure du verrou. LECTURE SEULE : il n’envoie jamais rien (l’envoi se fait dans l’onglet Picks, sur clic).',

@@ -4,8 +4,9 @@ import { useMemo, useState } from 'react';
 import BadgeSourceElo, { classeElo } from '../BadgeSourceElo';
 import InsightBadge from '../picks/InsightBadge';
 import InsightDetail from '../picks/InsightDetail';
-import { usePoolGT } from '../picks/PoolGameTracker';
-import { carte, pilleSelecteur } from '@/app/ui';
+import { boutonDanger, boutonPrimaire, boutonSecondaire, carte, pilleSelecteur } from '@/app/ui';
+import type { PoolLocalGT } from '@/lib/gameTrackerPicks';
+import { accepteGT, dansListe } from '@/lib/listesGT';
 import type { AdversaireTour, CelluleTour, LigneTableau } from '@/lib/planGrandTableau';
 
 /**
@@ -40,7 +41,12 @@ export default function TableauJoueurs({
   cleDeCellule,
   infoSlots,
   onCellule,
-  avecPoolGT = true,
+  listes = [],
+  validable = false,
+  pending = false,
+  erreur = null,
+  onValider,
+  onRetirer,
 }: {
   lignes: LigneTableau[];
   /** Tours affichés (du tour courant à la finale). */
@@ -53,23 +59,35 @@ export default function TableauJoueurs({
   infoSlots: Map<string, InfoSlot>;
   onCellule: (idx: number, round: string) => void;
   /**
-   * Repères Game Tracker (hors pool, déjà pické…) : ils décrivent MON compte
-   * Game Tracker, donc jamais sur la vue d'un autre participant.
+   * Joueurs acceptés par Game Tracker, par tour : ils décrivent MON compte,
+   * donc vide sur la vue d'un autre participant.
    */
-  avecPoolGT?: boolean;
+  listes?: PoolLocalGT[];
+  /** Le tour du pick se valide maintenant (sinon on ne peut que réserver). */
+  validable?: boolean;
+  pending?: boolean;
+  /** Dernier refus, rappelé ici : le bouton est loin du message du haut de l'écran. */
+  erreur?: string | null;
+  onValider?: (idx: number, round: string) => void;
+  onRetirer?: (idx: number, round: string) => void;
 }) {
   const [tri, setTri] = useState<Tri>('tour');
   // Détail des insights (résumé + faits sourcés) d'un joueur, ouvert à la demande.
   const [infoOuverte, setInfoOuverte] = useState<string | null>(null);
   const [moitie, setMoitie] = useState<'tous' | 'top' | 'bottom'>('tous');
   const [masquerUtilises, setMasquerUtilises] = useState(false);
-  const pool = usePoolGT();
-  const poolActif = avecPoolGT && pool && premierTourLibre && pool.roundLocal === premierTourLibre ? pool : null;
+  const poolActif = listes.find((l) => l.roundLocal === premierTourLibre) ?? null;
+  // Par défaut, on ne montre que les joueurs que Game Tracker accepte pour ce tour.
+  const [montrerRefuses, setMontrerRefuses] = useState(false);
+  const [aRetirer, setARetirer] = useState<string | null>(null);
   const tourTri = premierTourLibre ?? rounds[0];
 
   const affichees = useMemo(() => {
     const filtrees = lignes.filter(
-      (l) => (moitie === 'tous' || l.moitie === moitie) && !(masquerUtilises && l.utilise),
+      (l) =>
+        (moitie === 'tous' || l.moitie === moitie) &&
+        !(masquerUtilises && l.utilise) &&
+        (montrerRefuses || l.utilise || !poolActif || accepteGT([poolActif], l.id, poolActif.roundLocal)),
     );
     const cle: Record<Tri, (l: LigneTableau) => number> = {
       tour: (l) => -(l.parTour[tourTri]?.e ?? 0),
@@ -78,7 +96,68 @@ export default function TableauJoueurs({
       tableau: (l) => l.idx,
     };
     return [...filtrees].sort((a, b) => cle[tri](a) - cle[tri](b) || a.idx - b.idx);
-  }, [lignes, moitie, masquerUtilises, tri, tourTri]);
+  }, [lignes, moitie, masquerUtilises, montrerRefuses, poolActif, tri, tourTri]);
+
+  /** Le geste du tour à picker, sous le nom du joueur (colonne toujours visible au téléphone). */
+  function boutonPick(l: LigneTableau) {
+    const round = premierTourLibre;
+    const cle = round ? cleDeCellule(l.idx, round) : null;
+    if (!round || !cle || !onValider || !onRetirer) return null;
+    const slot = infoSlots.get(cle);
+    const surLui = slot?.joueur === l.idx ? slot.etat : null;
+    if (surLui === 'valide') {
+      return aRetirer === l.id ? (
+        <div className="mt-1 flex flex-wrap gap-1">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              setARetirer(null);
+              onRetirer(l.idx, round);
+            }}
+            className={boutonDanger}
+          >
+            Oui, retirer
+          </button>
+          <button type="button" onClick={() => setARetirer(null)} className={boutonSecondaire}>
+            Garder
+          </button>
+        </div>
+      ) : (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-700">
+          ✓ validé
+          <button type="button" disabled={pending} onClick={() => setARetirer(l.id)} className={boutonDanger}>
+            Retirer
+          </button>
+        </div>
+      );
+    }
+    if (l.utilise || !((l.parTour[round]?.presence ?? 0) > 0) || !accepteGT(listes, l.id, round)) return null;
+    if (!validable) {
+      return (
+        <button
+          type="button"
+          onClick={() => onCellule(l.idx, round)}
+          aria-label={`${surLui === 'choisi' ? 'Annuler la réservation de' : 'Réserver'} ${l.nom}`}
+          className={`mt-1 ${surLui === 'choisi' ? boutonDanger : boutonSecondaire}`}
+        >
+          {surLui === 'choisi' ? 'Annuler' : 'Réserver'}
+        </button>
+      );
+    }
+    const remplace = slot?.etat === 'valide';
+    return (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => onValider(l.idx, round)}
+        aria-label={`${remplace ? 'Remplacer par' : 'Valider'} ${l.nom}`}
+        className={`mt-1 ${surLui ? boutonPrimaire : boutonSecondaire}`}
+      >
+        {remplace ? 'Remplacer' : 'Valider'}
+      </button>
+    );
+  }
 
   return (
     <section className="space-y-2" aria-label="Tous les joueurs en lice">
@@ -104,6 +183,17 @@ export default function TableauJoueurs({
           />
           Masquer ceux déjà pickés
         </label>
+        {poolActif && (
+          <label className="flex min-h-11 items-center gap-2 text-xs text-zinc-600">
+            <input
+              type="checkbox"
+              checked={montrerRefuses}
+              onChange={(e) => setMontrerRefuses(e.target.checked)}
+              className="size-4 accent-blue-600"
+            />
+            Montrer ceux refusés par Game Tracker
+          </label>
+        )}
         <label className="flex min-h-11 items-center gap-2 text-xs text-zinc-600">
           Trier par
           <select
@@ -118,6 +208,12 @@ export default function TableauJoueurs({
           </select>
         </label>
       </div>
+
+      {erreur && (
+        <p role="alert" className="text-sm text-red-700">
+          {erreur}
+        </p>
+      )}
 
       <div className={`${carte} overflow-x-auto`}>
         <table className="w-full min-w-[980px] border-collapse text-sm">
@@ -152,7 +248,7 @@ export default function TableauJoueurs({
           <tbody>
             {affichees.map((l) => {
               const etatGT = poolActif?.parJoueur[l.id];
-              const horsPool = !!poolActif && !etatGT;
+              const horsPool = !!poolActif && !dansListe([poolActif], l.id, poolActif.roundLocal);
               // Adversaire connu = un seul candidat ; sinon on liste les possibles, sans écart ni %.
               const connu = l.adversaires.length === 1 ? l.adversaires[0] : null;
               const ecart = connu ? Math.round(l.elo - connu.elo) : null;
@@ -215,6 +311,7 @@ export default function TableauJoueurs({
                       )}
                       {l.utilise && <span className="text-xs italic text-zinc-500">déjà pické</span>}
                     </div>
+                    {boutonPick(l)}
                     {l.enCours && (
                       <p className="mt-0.5 text-xs text-zinc-500">
                         {l.enCours.round} :{' '}
@@ -307,7 +404,7 @@ export default function TableauJoueurs({
                     const slot = cle ? infoSlots.get(cle) : undefined;
                     const surCeJoueur = slot?.joueur === l.idx;
                     const etat = surCeJoueur ? slot?.etat : undefined;
-                    const cliquable = !!cle && !!c && c.presence > 0 && !l.utilise && slot?.etat !== 'valide';
+                    const cliquable = !!cle && !!c && c.presence > 0 && !l.utilise && slot?.etat !== 'valide' && accepteGT(listes, l.id, r);
                     const classes =
                       etat === 'valide'
                         ? 'bg-emerald-100 text-emerald-900 ring-1 ring-emerald-400'

@@ -135,3 +135,34 @@ describe('écran plan', () => {
     expect(simLaki.slotsLibres).toHaveLength(slotsLibresDe(d2, laki).length);
   });
 });
+
+describe('plan limité aux joueurs acceptés par Game Tracker', () => {
+  const liste = (...ids: string[]) => ({
+    roundLocal: 'QF',
+    parJoueur: Object.fromEntries(ids.map((id) => [id, { enAttente: false, dejaPicke: false }])),
+  });
+
+  it('aucun mode ne propose un joueur hors liste, plan B compris ; les autres tours restent libres', () => {
+    const d = construireDonneesPlan(entree());
+    const m = construireMonde(d, 200, [liste('J4', 'J3', 'J5', 'J6')]);
+    for (const mode of ['prudent', 'equilibre', 'audacieux'] as const) {
+      const plan = planDe(m, d.participants[0], mode);
+      for (const p of plan.picks.filter((x) => x.round === 'QF')) {
+        expect(['J3', 'J4', 'J5', 'J6']).toContain(p.playerId);
+        if (p.planB) expect(['J3', 'J4', 'J5', 'J6']).toContain(p.planB.playerId);
+      }
+      expect(plan.picks.filter((x) => x.round !== 'QF').map((x) => x.playerId)).toContain('J0');
+    }
+    const r = rechercheRivaux(m, d.participants[0], d.participants.slice(1));
+    const libres = slotsLibresDe(d, d.participants[0]);
+    libres.forEach((s, i) => {
+      const j = r.recommandee.cibles[i];
+      if (s.round === 'QF' && j !== null) expect(['J3', 'J4', 'J5', 'J6']).toContain(d.joueurs[j].id);
+    });
+  });
+
+  it('sans liste : mêmes espérances qu’avant', () => {
+    const m = construireMonde(construireDonneesPlan(entree()), 50);
+    expect(m.espPick).toBe(m.moments.esp);
+  });
+});

@@ -1,35 +1,77 @@
 'use client';
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import type { PoolLocalGT } from '@/lib/gameTrackerPicks';
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import type { ListesGT } from '@/lib/listesGT';
 
 /**
- * Le pool Game Tracker lu par le panneau « Game Tracker », partagé avec la
- * grille de picks pour y signaler les joueurs « hors pool ». Le panneau est sur
- * le Dashboard et la grille dans l'onglet Picks : le fournisseur est donc dans le
- * layout du tournoi, qui reste en place d'un onglet à l'autre. Rien n'est chargé tout seul : le pool n'existe
- * qu'après un clic dans le panneau. Sans fournisseur, les hooks renvoient « pas de pool » et ne font rien.
+ * Les joueurs que Game Tracker accepte, lus par le panneau du Dashboard et
+ * utilisés par l'onglet Picks pour ne proposer qu'eux. Rien n'est chargé tout
+ * seul : la dernière liste LUE est gardée dans ce navigateur (elle survit à un
+ * rechargement), datée, et remplacée à chaque clic sur « Synchroniser ».
+ * Sans fournisseur ou sans lecture, rien n'est filtré.
  */
 
-interface Valeur {
-  pool: PoolLocalGT | null;
-  definir: (p: PoolLocalGT | null) => void;
+const Contexte = createContext<string | null>(null);
+const EVENEMENT = 'tn-listes-gt';
+const cleDe = (tournamentId: string) => `tn-listes-gt:${tournamentId}`;
+/** Secours si le stockage du navigateur est refusé (navigation privée…) : garde la liste le temps de la visite. */
+const memoire = new Map<string, string>();
+
+function lireBrut(cle: string): string | null {
+  try {
+    return window.localStorage.getItem(cle) ?? memoire.get(cle) ?? null;
+  } catch {
+    return memoire.get(cle) ?? null;
+  }
 }
 
-const Contexte = createContext<Valeur | null>(null);
-
-export function FournisseurPoolGT({ children }: { children: ReactNode }) {
-  const [pool, definir] = useState<PoolLocalGT | null>(null);
-  const valeur = useMemo(() => ({ pool, definir }), [pool]);
-  return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
+function abonner(prevenir: () => void) {
+  window.addEventListener('storage', prevenir);
+  window.addEventListener(EVENEMENT, prevenir);
+  return () => {
+    window.removeEventListener('storage', prevenir);
+    window.removeEventListener(EVENEMENT, prevenir);
+  };
 }
 
-/** Pool Game Tracker connu (après « Lire »), ou null. */
-export function usePoolGT(): PoolLocalGT | null {
-  return useContext(Contexte)?.pool ?? null;
+export function FournisseurPoolGT({ tournamentId, children }: { tournamentId: string; children: ReactNode }) {
+  return <Contexte.Provider value={tournamentId}>{children}</Contexte.Provider>;
 }
 
-/** Pour le panneau : publier (ou effacer) le pool lu. */
-export function useDefinirPoolGT(): (p: PoolLocalGT | null) => void {
-  return useContext(Contexte)?.definir ?? (() => {});
+/** Les dernières listes lues pour ce tournoi, ou null. */
+export function useListesGT(): ListesGT | null {
+  const id = useContext(Contexte);
+  const brut = useSyncExternalStore(
+    abonner,
+    () => (id ? lireBrut(cleDe(id)) : null),
+    () => null,
+  );
+  return useMemo(() => {
+    if (!brut) return null;
+    try {
+      const v = JSON.parse(brut) as ListesGT;
+      return typeof v.lu === 'string' && Array.isArray(v.listes) ? v : null;
+    } catch {
+      return null;
+    }
+  }, [brut]);
+}
+
+/** Pour le panneau : garder les listes qui viennent d'être lues. */
+export function useDefinirListesGT(): (l: ListesGT) => void {
+  const id = useContext(Contexte);
+  return useCallback(
+    (l: ListesGT) => {
+      if (!id) return;
+      const brut = JSON.stringify(l);
+      memoire.set(cleDe(id), brut);
+      try {
+        window.localStorage.setItem(cleDe(id), brut);
+      } catch {
+        /* stockage refusé : la mémoire suffit pour cette visite */
+      }
+      window.dispatchEvent(new Event(EVENEMENT));
+    },
+    [id],
+  );
 }

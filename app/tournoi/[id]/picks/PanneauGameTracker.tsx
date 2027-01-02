@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { envoyerGameTracker, lierGameTracker, lireGameTracker, type EnvoiGameTracker, type LectureGameTracker } from './gameTrackerActions';
 import { boutonPrimaire, boutonSecondaire, carte, champTexte, Spinner } from '@/app/ui';
-import { useDefinirPoolGT } from './PoolGameTracker';
+import { useDefinirListesGT } from './PoolGameTracker';
 import type { LigneEnvoi, PickGT, PreparationEnvoi, TourOuvertGT } from '@/lib/gameTrackerPicks';
 
 /**
@@ -36,14 +36,14 @@ export default function PanneauGameTracker({ tournamentId }: { tournamentId: str
   const [choixLien, setChoixLien] = useState('');
   const [erreurLien, setErreurLien] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const definirPool = useDefinirPoolGT();
+  const definirListes = useDefinirListesGT();
 
   const router = useRouter();
 
-  /** Affiche la lecture ET publie le pool pour la grille de picks (repères « hors pool »). */
+  /** Affiche la lecture ET garde la liste des joueurs acceptés pour l'onglet Picks. */
   function appliquer(r: LectureGameTracker) {
     setLecture(r);
-    definirPool(r.ok && r.lie ? r.pool : null);
+    if (r.ok && r.lie) definirListes(r.listes);
     // Nos picks ont été alignés sur Game Tracker : la grille et les points se rechargent.
     if (r.ok && r.lie && ((r.alignement.ok && r.alignement.changements.length > 0) || r.resultatsRepris.length > 0 || r.thomas?.ok === true || r.envoiAuto?.envoye === true)) router.refresh();
   }
@@ -272,6 +272,33 @@ export default function PanneauGameTracker({ tournamentId }: { tournamentId: str
   );
 }
 
+/** Les joueurs que Game Tracker accepte pour ce tour (8 par moitié avant les huitièmes) : tout autre pick est refusé. */
+function PoolDuTour({ to }: { to: TourOuvertGT }) {
+  const cotes = (to.picksAttendus === 1
+    ? [{ titre: 'Joueurs possibles', joueurs: [...to.pool.haut, ...to.pool.bas] }]
+    : [
+        { titre: 'Haut', joueurs: to.pool.haut },
+        { titre: 'Bas', joueurs: to.pool.bas },
+      ]
+  ).map((c) => ({ ...c, joueurs: c.joueurs.filter((j) => !j.dejaPicke) }));
+  if (cotes.every((c) => c.joueurs.length === 0)) return null;
+  return (
+    <details className="text-xs text-zinc-700">
+      <summary className="min-h-11 cursor-pointer select-none py-3 font-medium">
+        Joueurs que Game Tracker accepte pour ce tour ({cotes.map((c) => c.joueurs.length).join(' + ')})
+      </summary>
+      <div className="space-y-1 pb-2">
+        {cotes.map((c) => (
+          <p key={c.titre}>
+            <strong>{c.titre}</strong> :{' '}
+            {c.joueurs.map((j) => `${nomPick(j)}${j.enAttente ? ' (en attente)' : ''}`).join(', ') || 'aucun'}
+          </p>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 /** Un tour pickable (ouvert ou à venir) : état chez Game Tracker, aperçu de l'envoi, bouton. */
 function BlocTour({
   titre,
@@ -304,6 +331,8 @@ function BlocTour({
         )}{' '}
         ({to.monPick.etat})
       </p>
+
+      <PoolDuTour to={to} />
 
       {!prep.ok && (
         <div className="rounded-xl bg-amber-50 px-2.5 py-2 text-xs text-amber-900">

@@ -67,7 +67,10 @@ export async function chargerContexteLocalGT(lecture: SupabaseClient, tournament
   ]);
   if (!tournoi) throw new Error(`Tournoi ${tournamentId} introuvable.`);
 
-  const ids = [...new Set([...picks, ...reservations].map((p) => p.player_id))];
+  const ids = [...new Set([
+    ...[...picks, ...reservations].map((p) => p.player_id),
+    ...matchs.flatMap((m) => [m.player1_id, m.player2_id]).filter((x): x is string => x !== null),
+  ])];
   const joueurs = ids.length
     ? await lire<{ id: string; name: string }[]>(lecture.from('tn_players').select('id, name').in('id', ids), 'tn_players')
     : [];

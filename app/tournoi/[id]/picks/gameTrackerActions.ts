@@ -22,12 +22,11 @@ import {
   type EcartApresEnvoi,
   type EtatGT,
   type PickGT,
-  type PoolLocalGT,
   type PreparationEnvoi,
-  poolParJoueur,
   type TourOuvertGT,
   tourPickable,
 } from '@/lib/gameTrackerPicks';
+import { listesParTour, type ListesGT } from '@/lib/listesGT';
 
 /**
  * PICKS -> GAME TRACKER, depuis l'écran picks. Deux actions, TOUJOURS
@@ -78,7 +77,8 @@ export type LectureGameTracker =
       preparation: PreparationEnvoi;
       /** Tours à venir (picks à l'avance) : ce qui serait envoyé pour chacun. */
       aVenir: { tour: TourOuvertGT; preparation: PreparationEnvoi }[];
-      pool: PoolLocalGT | null;
+      /** Les joueurs que Game Tracker accepte, tour par tour (propositions de l'onglet Picks). */
+      listes: ListesGT;
       alignement: AlignementLu;
       /**
        * Résultats que l'app de Thomas avait et que notre source (import espacé) n'avait pas
@@ -139,8 +139,8 @@ async function preparer(tournamentId: string, etatDeja?: EtatGT, tourCible?: num
       tourCible: tour.numero,
     }),
   }));
-  const pool = poolParJoueur(etat, ctx.rounds, ctx.matchs);
-  return { lie: true as const, gtId: ctx.gtId, etat, preparation, aVenir, pool };
+  const listes = listesParTour(etat, ctx.rounds, ctx.matchs, ctx.noms);
+  return { lie: true as const, gtId: ctx.gtId, etat, preparation, aVenir, listes };
 }
 
 /**
@@ -275,7 +275,7 @@ export async function lireGameTracker(tournamentId: string, options: { envoyer?:
         if (r3.lie) courant = r3;
       }
     }
-    return { ok: true, lie: true, etat: courant.etat, preparation: courant.preparation, aVenir: courant.aVenir, pool: courant.pool, alignement, resultatsRepris, thomas, envoiAuto };
+    return { ok: true, lie: true, etat: courant.etat, preparation: courant.preparation, aVenir: courant.aVenir, listes: courant.listes, alignement, resultatsRepris, thomas, envoiAuto };
   } catch (e) {
     return { ok: false, erreur: (e as Error).message };
   }

@@ -36,12 +36,46 @@ describe('PanneauGameTracker sur le Dashboard', () => {
 
     render(<PanneauGameTracker tournamentId="t1" />);
     fireEvent.click(bouton());
-    fireEvent.click(await screen.findByRole('button', { name: 'Relier' }));
+    // Le bouton reste grisé tant que la lecture n'est pas finie.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Relier' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Relier' }));
 
     await waitFor(() => expect(lire).toHaveBeenCalledTimes(2));
     expect(lier).toHaveBeenCalledWith('t1', 'gt-bris');
     expect(lire.mock.calls[1]).toEqual(['t1']);
     expect(envoyer).not.toHaveBeenCalled();
     expect(await screen.findByText('lecture suivante')).toBeTruthy();
+  });
+
+  it('montre les joueurs acceptés par Game Tracker, sans ceux déjà pickés', async () => {
+    const j = (position: number, nom: string, dejaPicke = false) => ({ position, prenom: null, nom, enAttente: false, dejaPicke });
+    lire.mockResolvedValueOnce({
+      ok: true,
+      lie: true,
+      etat: {
+        tournoi: { id: 'g', nom: 'Brisbane', drawSize: 32, statut: 'UPCOMING' },
+        classement: [],
+        tourOuvert: {
+          numero: 1,
+          nom: '16ème de finale',
+          lockAt: null,
+          picksAttendus: 2,
+          pool: { haut: [j(1, 'ZVEREV'), j(9, 'FRITZ', true)], bas: [j(27, 'BORGES')] },
+          monPick: { haut: null, bas: null, etat: 'manquant' },
+        },
+      },
+      preparation: { ok: false, raisons: ['U. Humbert (position 7) hors pool.'] },
+      aVenir: [],
+      listes: { lu: '2027-01-02T13:00:00.000Z', listes: [] },
+      alignement: { ok: true, rounds: [], changements: [], avertissements: [] },
+      resultatsRepris: [],
+    });
+    render(<PanneauGameTracker tournamentId="t1" />);
+    fireEvent.click(bouton());
+    const resume = await screen.findByText(/Joueurs que Game Tracker accepte pour ce tour \(1 \+ 1\)/);
+    const liste = resume.closest('details')!.textContent;
+    expect(liste).toContain('ZVEREV');
+    expect(liste).toContain('BORGES');
+    expect(liste).not.toContain('FRITZ');
   });
 });

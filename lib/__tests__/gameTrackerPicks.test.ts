@@ -24,6 +24,7 @@ import {
   type TournoiInterneGT,
   type TournoiPicksGT,
 } from '../gameTrackerPicks';
+import { listesFiables, listesParTour } from '../listesGT';
 
 const NOMS = [
   'Alex Adams', 'Ben Baker', 'Carl Clark', 'Dan Davis', 'Eli Evans', 'Finn Foster', 'Gus Green', 'Hal Hughes',
@@ -486,5 +487,28 @@ describe('poolParJoueur (repères « hors pool » sur l’écran picks)', () => 
   it('tableaux non superposables : null', () => {
     const e = etat(tourOuvert(), { tournoi: { id: 'gt1', nom: 'X', drawSize: 64, statut: 'ONGOING' } });
     expect(poolParJoueur(e, ROUNDS, matchs)).toBeNull();
+  });
+
+  it('deux joueurs d’un même match rangés dans l’ordre inverse : le nom tranche', () => {
+    const to = tourOuvert();
+    to.pool.haut = [{ ...joueur(4), position: 3 }]; // Dan Davis, en 4 chez nous, en 3 chez eux
+    expect(Object.keys(poolParJoueur(etat(to), ROUNDS, matchs, noms)!.parJoueur)).toContain('p4');
+    expect(Object.keys(poolParJoueur(etat(to), ROUNDS, matchs, noms)!.parJoueur)).not.toContain('p3');
+  });
+});
+
+describe('listes de joueurs acceptés (lib/listesGT.ts)', () => {
+  it('une liste par tour pickable ; une liste à un côté vide est ignorée', () => {
+    const vide = tourAVenir({ pool: { haut: [], bas: [joueur(9)] } });
+    expect(listesParTour(etat(tourOuvert(), { toursAVenir: [tourAVenir()] }), ROUNDS, matchs, noms).listes.map((l) => l.roundLocal)).toEqual(['R16', 'QF']);
+    expect(listesParTour(etat(tourOuvert(), { toursAVenir: [vide] }), ROUNDS, matchs, noms).listes.map((l) => l.roundLocal)).toEqual(['R16']);
+  });
+
+  it('une liste lue avant la fin du tour précédent est périmée quand son tour commence', () => {
+    const qf = { roundLocal: 'QF', parJoueur: { p1: { enAttente: true, dejaPicke: false } } };
+    expect(listesFiables([qf], ROUNDS, 0)).toEqual({ listes: [qf], perimee: false });
+    expect(listesFiables([qf], ROUNDS, 1)).toEqual({ listes: [], perimee: true });
+    const r16 = { ...qf, roundLocal: 'R16' };
+    expect(listesFiables([r16], ROUNDS, 0).perimee).toBe(false);
   });
 });

@@ -25,7 +25,7 @@ Pour un tour à venir, l'app envoie ce qui est posé chez nous pour ce tour : le
 
 Rien ne part tout seul à l'ouverture de la page ni par cron : il faut un clic sur « Lire » (ou « Envoyer ») d'un tournoi.
 
-**Repères sur la grille de picks.** Après « Lire Game Tracker », chaque joueur du tour ouvert chez eux est marqué : **hors pool GT** (pas dans ton pool : l'envoi serait refusé), **déjà pické GT** (utilisé à un autre tour chez eux : refusé aussi), **en attente** (son match précédent n'est pas joué : le pick pourra être redirigé). Ces repères sont indicatifs, ils ne bloquent pas la sélection ; ils ne s'affichent que pour le tour que Game Tracker a ouvert, et jamais sur la vue d'un autre participant. Le recoupement par le nom se fait à l'envoi.
+**Propositions alignées sur Game Tracker.** Après une synchronisation, l'onglet Picks (plan, plan B, « Contre Laki et Thomas », « Tous les joueurs ») ne propose que les joueurs de la liste renvoyée par Game Tracker pour chaque tour (`lib/listesGT.ts`), jamais une règle devinée. Les refusés sont cachés ; la case « Montrer ceux refusés » les affiche avec leur repère (**hors pool GT**, **déjà pické GT**), sans pouvoir les picker. La liste est gardée dans le navigateur (`PoolGameTracker.tsx`), avec son heure de lecture : il faut synchroniser une fois par appareil, puis après chaque tour (une liste lue avant la fin du tour précédent est ignorée quand le tour commence). Jamais appliquée à la vue d'un autre participant. Le recoupement par le nom se fait aussi à l'envoi.
 
 ## Tours verrouillés : Game Tracker fait foi
 
@@ -82,6 +82,7 @@ Un refus de règle (403/404/422 avec `enregistre: false`) s'affiche avec la rais
 | Fichier | Rôle |
 |---|---|
 | `lib/gameTrackerPicks.ts` | Module pur : lecture des réponses, picks -> positions, `preparerEnvoi`, `ecartsApresEnvoi` |
+| `lib/listesGT.ts` | Pur : joueurs acceptés par tour, liste périmée ou non |
 | `externe/gameTrackerPicksClient.ts` | HTTP (GET tournois / état, POST pick), clé jamais affichée |
 | `db/gameTrackerPicks.ts` | Lecture seule de notre base (lien, tableau, mes picks) |
 | `app/tournoi/[id]/picks/gameTrackerActions.ts` | Server Actions `lireGameTracker` / `envoyerGameTracker` (session exigée) |
