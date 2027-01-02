@@ -12,9 +12,9 @@ vi.mock('next/navigation', () => ({ usePathname: () => chemin }));
 
 afterEach(() => cleanup());
 
-function sur(pathname: string, masters = false) {
+function sur(pathname: string, masters = false, bracket = true) {
   chemin = pathname;
-  render(<TournoiNav id="t1" masters={masters} />);
+  render(<TournoiNav id="t1" masters={masters} bracket={bracket} />);
 }
 
 const onglets = () => screen.getByRole('navigation', { name: 'Onglets du tournoi' });
@@ -86,6 +86,18 @@ describe('TournoiNav', () => {
       expect(screen.queryByRole('navigation', { name: 'Vues' }), p).toBeNull();
       cleanup();
     }
+  });
+
+  it('sans Bracket : plus d’onglet Bracket, Prédictions sous Tableau et Simulateur sous Picks', () => {
+    sur('/tournoi/t1/predictions', false, false);
+    expect(within(onglets()).getAllByRole('link').map((l) => l.textContent)).toEqual(['Dashboard', 'Tableau', 'Picks', 'Fantasy']);
+    expect(within(onglets()).getByRole('link', { name: 'Tableau' }).getAttribute('aria-current')).toBe('page');
+    const vues = () => within(screen.getByRole('navigation', { name: 'Vues' }));
+    expect(vues().getByRole('link', { name: 'Prédictions' }).getAttribute('aria-current')).toBe('page');
+    cleanup();
+    sur('/tournoi/t1/simulateur', false, false);
+    expect(within(onglets()).getByRole('link', { name: 'Picks' }).getAttribute('aria-current')).toBe('page');
+    expect(vues().getByRole('link', { name: 'Simulateur' }).getAttribute('href')).toBe('/tournoi/t1/simulateur');
   });
 
   it("un Masters a quatre onglets (Dashboard, Tableau, Picks, Pronostic), sans barre de vues", () => {

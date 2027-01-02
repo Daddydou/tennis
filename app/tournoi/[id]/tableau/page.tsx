@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { estMasters } from '@/lib/masters';
+import { aUnBracket } from '@/lib/sansBracket';
 import { estDavis, saisieDepuisStockage } from '@/lib/davisRencontre';
 import { MastersTableau } from '../MastersEcrans';
 import {
@@ -102,8 +103,11 @@ export default async function TableauPage({
       {pronosMatchs.length > 0 && <PronosDavis rencontres={pronosMatchs} stocks={stocks} />}
       {tours.length === 0 ? (
         <p className="text-sm text-zinc-500">Aucun match importé.</p>
-      ) : (
+      ) : aUnBracket(id) ? (
         <TableauClient tours={tours} stocks={stocks} pointsBracket={pointsBracket} />
+      ) : (
+        // Aucun participant au Bracket : ni pastilles ni bilans, seulement les matchs et le jeu de picks.
+        <TableauClient tours={tours} stocks={[]} />
       )}
     </div>
   );

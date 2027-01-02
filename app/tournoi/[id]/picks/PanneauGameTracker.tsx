@@ -30,7 +30,8 @@ const ORIGINE: Record<LigneEnvoi['origine'], string> = {
   vide: 'aucun pick',
 };
 
-export default function PanneauGameTracker({ tournamentId }: { tournamentId: string }) {
+/** `bracket` à false : tournoi sans jeu Bracket (lib/sansBracket.ts), le panneau ne parle que de Game Tracker. */
+export default function PanneauGameTracker({ tournamentId, bracket = true }: { tournamentId: string; bracket?: boolean }) {
   const [lecture, setLecture] = useState<LectureGameTracker | null>(null);
   const [envoi, setEnvoi] = useState<EnvoiGameTracker | null>(null);
   const [choixLien, setChoixLien] = useState('');
@@ -80,17 +81,19 @@ export default function PanneauGameTracker({ tournamentId }: { tournamentId: str
 
   return (
     <details open className={`${carte} px-3 py-2`}>
-      <summary className="min-h-11 cursor-pointer select-none py-2 text-sm font-semibold">Game Tracker et bracket de Thomas</summary>
+      <summary className="min-h-11 cursor-pointer select-none py-2 text-sm font-semibold">
+        {bracket ? 'Game Tracker et bracket de Thomas' : 'Game Tracker'}
+      </summary>
       <div className="space-y-3 pb-2 text-sm">
         <p className="text-xs text-zinc-500">
-          Lit Game Tracker et le bracket de Thomas, recopie chez nous les tours déjà verrouillés, puis envoie tes picks VALIDÉS du
+          Lit Game Tracker{bracket ? ' et le bracket de Thomas' : ''}, recopie chez nous les tours déjà verrouillés, puis envoie tes picks VALIDÉS du
           tour ouvert s&apos;ils diffèrent des leurs. Une simple réservation ne part qu&apos;avec « Envoyer ». Un joueur « en
           attente » peut être remplacé chez eux s&apos;il perd : relis avant le verrou.
         </p>
 
         <button onClick={lire} disabled={pending} className={boutonSecondaire}>
           {pending && <Spinner />}
-          {lecture ? 'Synchroniser à nouveau' : 'Synchroniser avec Game Tracker et Thomas'}
+          {lecture ? 'Synchroniser à nouveau' : bracket ? 'Synchroniser avec Game Tracker et Thomas' : 'Synchroniser avec Game Tracker'}
         </button>
 
         {lecture && !lecture.ok && <p className="text-xs text-red-600">{lecture.erreur}</p>}

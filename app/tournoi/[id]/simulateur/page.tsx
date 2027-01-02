@@ -8,6 +8,7 @@ import DavisBracket from './DavisBracket';
 import { stocksDuGroupe } from '../pointsStock';
 import { lireDavisPronos } from '@/db/davisPronos';
 import { estDavis } from '@/lib/davisRencontre';
+import { aUnBracket } from '@/lib/sansBracket';
 import { vueBracketDavis } from '@/lib/davisVues';
 import {
   getBracketRoundPicks,
@@ -103,9 +104,10 @@ export default async function SimulateurPage({
 
   // Possibilités des participants (bracket de Thomas) : jamais bloquant, absent si le tournoi n'est
   // pas relié au bracket de Thomas.
+  const avecBracket = aUnBracket(id);
   let possibilites: DonneesPossibilites | null = null;
   try {
-    possibilites = await chargerDonneesPossibilites(supabaseAnon(), id);
+    if (avecBracket) possibilites = await chargerDonneesPossibilites(supabaseAnon(), id);
   } catch (e) {
     console.error('Possibilités du bracket :', (e as Error).message);
   }
@@ -206,6 +208,7 @@ export default async function SimulateurPage({
         dejaInscrits={dejaInscrits}
         picksSimulesInitiaux={picksSimulesInitiaux}
         roundParDefaut={roundDepart}
+        bracket={avecBracket}
         sectionInitiale={section === 'picks' ? 'picks' : 'bracket'}
         vueInitiale={vue}
       />

@@ -115,7 +115,7 @@ export const GROUPES: Groupe[] = [
         quand: 'Après avoir validé ou réservé ses picks, avant le verrouillage du tour.',
         etapes: [
           'Ouvrir le tournoi : le panneau `Game Tracker et bracket de Thomas` est sur le `Dashboard` (il n’est plus dans l’onglet `Picks`, qui garde un lien vers lui).',
-          'Appuyer sur `Synchroniser avec Game Tracker et Thomas` (le « Lire Game Tracker » du tournoi) : l’app lit Game Tracker, recopie les tours verrouillés, synchronise le bracket de Thomas (résultats, pronostics, points) ET envoie tes picks VALIDÉS du tour ouvert s’ils diffèrent de ceux de Game Tracker. On voit ensuite le tour ouvert, l’heure de verrou, le pick actuel, le classement (avec le rang) et ce qui a été envoyé. Les tours à venir sont listés dessous, chacun avec son verrou et son aperçu.',
+          'Appuyer sur `Synchroniser avec Game Tracker et Thomas` (le « Lire Game Tracker » du tournoi ; `Synchroniser avec Game Tracker` si le tournoi n’a pas de bracket) : l’app lit Game Tracker, recopie les tours verrouillés, synchronise le bracket de Thomas (résultats, pronostics, points) ET envoie tes picks VALIDÉS du tour ouvert s’ils diffèrent de ceux de Game Tracker. On voit ensuite le tour ouvert, l’heure de verrou, le pick actuel, le classement (avec le rang) et ce qui a été envoyé. Les tours à venir sont listés dessous, chacun avec son verrou et son aperçu.',
           'Si le tournoi n’est pas encore relié, choisir le bon tournoi dans la liste puis `Relier` (une seule fois par tournoi).',
           'Appuyer sur `Envoyer sur Game Tracker` (un bouton par tour : le tour ouvert ou un tour à venir, pour poser ses picks à l’avance). Un tour seulement réservé s’envoie aussi : la ligne indique « ta réservation ».',
           'Relire le résultat affiché : l’app relit le pick réel et signale tout écart.',
@@ -348,10 +348,11 @@ export const GROUPES: Groupe[] = [
         ],
         attention: [
           'Ne se lance jamais toute seule.',
+          'Tournoi sans bracket chez Thomas (Brisbane ATP et WTA, Hong Kong et Auckland 2027) : l’app n’affiche pas le Bracket, `Prédictions` est alors sous `Tableau` et le `Simulateur` de picks sous `Picks`. Tout autre tournoi a un bracket par défaut. Pour en ajouter ou en retirer un : demander à Claude (liste dans `lib/sansBracket.ts`).',
           'Ligne de commande équivalente : `npm run sync:bracket-thomas -- --liste` (ou `--tournoi=<id> --apercu`).',
         ],
         doc: 'CLAUDE.md (section externe/)',
-        maj: '2026-11-15',
+        maj: '2027-01-02',
       },
       {
         id: 'photo-tournoi',

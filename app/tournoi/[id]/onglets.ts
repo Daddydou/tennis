@@ -48,6 +48,19 @@ export const ONGLETS: DefOnglet[] = [
 ];
 
 /**
+ * Onglets d'un tournoi classique sans jeu Bracket (lib/sansBracket.ts). L'onglet Bracket disparaît, mais pas ce
+ * qu'il abritait sans en faire partie : les Prédictions (chances à l'Elo) passent sous Tableau, le Simulateur de
+ * picks sous Picks. Mêmes URLs.
+ */
+export const ONGLETS_SANS_BRACKET: DefOnglet[] = ONGLETS.filter((o) => o.key !== 'bracket').map((o) => {
+  if (o.key === 'tableau') return { ...o, vues: [...o.vues, { segment: 'predictions', label: 'Prédictions' }] };
+  if (o.key === 'picks') {
+    return { ...o, vues: [{ segment: 'picks', label: 'Le jeu' }, { segment: 'simulateur', label: 'Simulateur' }] };
+  }
+  return o;
+});
+
+/**
  * Onglets d'un tournoi au format Masters (poules + phase finale, pas de tableau à élimination directe) :
  * Dashboard, Tableau (poules, demies, finale), Picks et Pronostic. Pas de sous-vues, ni de Bracket ni de Fantasy.
  */
@@ -82,7 +95,10 @@ const PAR_SEGMENT: Record<string, Onglet> = {
   pronostic: 'pronostic',
 };
 
-export function ongletDe(segment: string): Onglet {
+export function ongletDe(segment: string, onglets: DefOnglet[] = ONGLETS): Onglet {
+  // Une vue peut être rangée ailleurs selon le tournoi (Prédictions sous Tableau quand il n'y a pas de Bracket).
+  const parVue = onglets.find((o) => o.vues.some((v) => v.segment === segment));
+  if (parVue) return parVue.key;
   return PAR_SEGMENT[segment] ?? 'dashboard';
 }
 

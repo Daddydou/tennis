@@ -7,6 +7,7 @@ import { categorie, formatDate, SURFACE_LABEL } from '@/app/tournoisUi';
 import { getTournament } from '@/db/queries';
 import { estDavis } from '@/lib/davisRencontre';
 import { estMasters } from '@/lib/masters';
+import { aUnBracket } from '@/lib/sansBracket';
 
 /**
  * Cadre commun des écrans d'un tournoi : un bandeau (la photo du lieu, ou le
@@ -46,7 +47,7 @@ export default async function TournoiLayout({
           <h1 className="animate-titre text-3xl leading-tight text-zinc-950 sm:text-4xl">{tournoi.name}</h1>
         </div>
       </header>
-      <TournoiNav id={id} masters={estMasters(tournoi.rounds)} davis={estDavis(tournoi.rounds)} />
+      <TournoiNav id={id} masters={estMasters(tournoi.rounds)} davis={estDavis(tournoi.rounds)} bracket={aUnBracket(id)} />
       {/* La liste lue sur le Dashboard sert aux propositions de l'onglet Picks. */}
       <FournisseurPoolGT tournamentId={id}>{children}</FournisseurPoolGT>
     </Entonnoir>
